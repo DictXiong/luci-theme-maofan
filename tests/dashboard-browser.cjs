@@ -35,19 +35,40 @@ async function checkNativeControls(page) {
 	const diagnostics = ['IPv4 Ping', 'IPv4 Traceroute', 'Nslookup', 'Arp-scan'];
 	const controls = diagnostics.map(text => `<td class="td"><input type="text" value="example.net">
 		<span class="diag-action"><button class="cbi-button">${text}</button></span></td>`).join('');
-	const sections = ['network-interface', 'network-device', 'firewall-zone'].map(name => `
+	const actions = {
+		'network-interface': ['Edit', 'Delete'],
+		'network-device': ['Edit', 'Delete'],
+		'firewall-zone': ['Edit', 'Delete'],
+		'wireless-wifi-device': ['Restart', 'Scan', 'Add', 'Device Configuration'],
+		'wireless-wifi-iface': ['Edit', 'Delete']
+	};
+	const sections = Object.entries(actions).map(([name, buttons]) => `
 		<div class="cbi-section cbi-tblsection" id="cbi-${name}">
 			<table class="table cbi-section-table"><tr class="tr cbi-section-table-row">
 				<td class="td cbi-value-field" data-title="Device">br-lan</td>
 				<td class="td cbi-section-actions" style="width: 700px; min-width: 700px"><div>
-					<button class="cbi-button">Edit</button><button class="cbi-button">Delete</button>
+					${['firewall-zone', 'wireless-wifi-iface'].includes(name) ? '<span class="drag-handle">↕</span>' : ''}
+					${buttons.map(label => `<button class="cbi-button">${label}</button>`).join('')}
 				</div></td>
 			</tr></table>
 		</div>`).join('');
+	const summary = `<div data-mlo-summary-box><h3>MLO</h3><div>
+		<div style="background:#fff"><div style="color:#777">Radios</div>3</div>
+	</div></div>`;
 	await page.goto('http://dashboard.invalid/native');
 	await page.locator('#view').evaluate((view, html) => { view.innerHTML = html; },
-		`<table class="table"><tr class="tr">${controls}</tr></table>${sections}`);
-	assert.equal(await page.locator('#view button').count(), 10);
+		`<table class="table"><tr class="tr">${controls}</tr></table>${sections}${summary}`);
+	assert.equal(await page.locator('#view button').count(), 16);
+	await page.evaluate(() => { document.documentElement.dataset.darkmode = 'true'; });
+	const metric = page.locator('[data-mlo-summary-box] > div > div');
+	assert.equal(await metric.evaluate(el => {
+		const ref = document.createElement('div');
+		ref.style.background = 'var(--mf-card-subtle)';
+		document.body.append(ref);
+		const matches = getComputedStyle(el).backgroundColor === getComputedStyle(ref).backgroundColor;
+		ref.remove();
+		return matches;
+	}), true, 'the MLO card follows the dark theme even with a legacy white background');
 	for (const width of [1024, 801, 530, 390, 320]) {
 		await page.setViewportSize({ width, height: 860 });
 		const clipped = await page.evaluate(() => {

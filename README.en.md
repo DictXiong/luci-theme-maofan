@@ -46,7 +46,7 @@ node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
 
-With Playwright and Chromium installed, run `node tests/dashboard-browser.cjs` to exercise port labels, link filtering, keyboard access and narrow screens using synthetic data. It also checks that diagnostics, interface, device and firewall zone controls remain visible after resizing. It intercepts all page requests and needs no router login.
+With Playwright and Chromium installed, run `node tests/dashboard-browser.cjs` to exercise port labels, link filtering, keyboard access and narrow screens using synthetic data. It also checks that controls on the diagnostics, interfaces, devices, firewall zones, wireless and MLO pages remain visible after resizing and that MLO summary cards follow dark mode. It intercepts all page requests and needs no router login.
 
 On an OpenWrt instance with MaoFan active and `jq` installed, wait for the first history sample and run `sh tests/collector-smoke.sh`. This read-only check watches the same collector process and verifies that history advances across at least one 30-second client refresh cycle.
 

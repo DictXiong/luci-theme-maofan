@@ -1906,6 +1906,45 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 	border-color: var(--mf-border);
 }
 
+/* Legacy versions of the MLO view hard-code a white metric background.
+ * Newer builds also mark health notices separately from disabled entries. */
+[data-mlo-summary-box] > h3 + div > div {
+	background: var(--mf-card-subtle) !important;
+	border-color: var(--mf-border) !important;
+	color: var(--mf-ink) !important;
+	overflow-wrap: anywhere;
+}
+
+[data-mlo-summary-box] > h3 + div > div > div:first-child,
+[data-mlo-runtime-section] > div[style*="color"]:not(.mlo-warning) {
+	color: var(--mf-muted) !important;
+}
+
+[data-mlo-summary-box] .mlo-healthy { color: var(--mf-ok-fg) !important; }
+#cbi-wireless-wifi-iface .mlo-warning { color: var(--mf-warn-fg) !important; }
+#cbi-wireless-wifi-iface .mlo-error { color: var(--mf-danger-fg) !important; }
+
+#cbi-wireless-wifi-iface {
+	overflow-x: auto;
+}
+
+/* LuCI includes both a title cell and a row title for named sections. */
+#cbi-wireless-wifi-iface .tr.named.cbi-section-table-titles::before,
+#cbi-wireless-wifi-iface .tr.named.cbi-section-table-descr::before,
+#cbi-wireless-wifi-iface .tr[data-title]:has(> .td.cbi-section-table-titles)::before {
+	content: none;
+}
+
+#cbi-wireless-wifi-iface .td.cbi-section-table-titles,
+[data-mlo-overview-section], [data-mlo-runtime-section] {
+	max-width: 26em;
+	overflow-wrap: anywhere;
+}
+
+#cbi-wireless-wifi-iface .td.cbi-section-table-titles {
+	font-weight: 600;
+}
+
 /* Wide tables can exceed the content area even on tablets with a sidebar. */
 @media (max-width: 1200px) {
 	.cbi-section:has(> .table) {
@@ -1915,12 +1954,12 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 
 @media (max-width: 1100px) {
 	/* Each interface is already a self-contained group of status and actions. */
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) > .table,
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) > .table > tbody {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) > .table,
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) > .table > tbody {
 		display: block;
 	}
 
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) .tr.cbi-section-table-row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
@@ -1928,7 +1967,7 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 		border-bottom: 1px solid var(--mf-border);
 	}
 
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row > .td {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) .tr.cbi-section-table-row > .td {
 		display: block;
 		min-width: 0;
 		width: auto;
@@ -1938,23 +1977,39 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 	}
 
 	/* form.js sets both widths inline from desktop button measurements. */
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .td.cbi-section-actions {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) .td.cbi-section-actions {
 		min-width: 0 !important;
 		width: auto !important;
 	}
 
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .cbi-section-actions > div {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) .cbi-section-actions > div {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .cbi-section-actions .cbi-button {
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-device, #cbi-wireless-wifi-iface) .cbi-section-actions .cbi-button {
 		min-width: 0;
 		margin: 0;
 	}
 
-	#cbi-firewall-zone .cbi-section-actions > div:has(> .drag-handle) {
+	:is(#cbi-firewall-zone, #cbi-wireless-wifi-iface) .cbi-section-actions > div:has(> .drag-handle) {
 		grid-template-columns: auto repeat(2, minmax(0, 1fr));
+	}
+
+	#cbi-wireless-wifi-device .cbi-section-actions .cbi-button {
+		white-space: normal;
+		height: auto;
+		padding-inline: 6px;
+		overflow-wrap: anywhere;
+	}
+
+	#cbi-wireless-wifi-device .cbi-section-actions > div:has(> :nth-child(3):last-child) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	[data-mlo-overview-section],
+	[data-mlo-runtime-section] {
+		min-width: 0 !important;
 	}
 
 	#cbi-network-interface .ifacebox {
@@ -1964,13 +2019,15 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 		max-width: none;
 	}
 
-	#cbi-network-interface .td[data-name="_ifacestat"] .nowrap {
+	#cbi-network-interface .td[data-name="_ifacestat"] .nowrap,
+	#cbi-wireless-wifi-device .td[data-name="_stat"],
+	#cbi-wireless-wifi-device .td[data-name="_stat"] .nowrap {
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
 
-	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-titles,
-	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-descr {
+	:is(#cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-iface) .tr.cbi-section-table-titles,
+	:is(#cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-iface) .tr.cbi-section-table-descr {
 		/* Keep the native headers available to assistive technology. */
 		position: absolute;
 		width: 1px;
@@ -1979,7 +2036,7 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 		clip-path: inset(50%);
 	}
 
-	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row > .td[data-title] {
+	:is(#cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-iface) .tr.cbi-section-table-row > .td[data-title] {
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		align-items: center;
@@ -1987,27 +2044,42 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 		overflow-wrap: anywhere;
 	}
 
-	:is(#cbi-network-device, #cbi-firewall-zone) .td[data-title]::before {
+	:is(#cbi-network-device, #cbi-firewall-zone, #cbi-wireless-wifi-iface) .td[data-title]::before {
 		content: attr(data-title);
 		color: var(--mf-muted);
 		font-size: 12px;
 	}
 
-	#cbi-firewall-zone .tr.cbi-section-table-row > .td[data-name="_info"] {
+	#cbi-firewall-zone .tr.cbi-section-table-row > .td[data-name="_info"],
+	#cbi-wireless-wifi-iface .tr.cbi-section-table-row > .td:is([data-name="_overview"], [data-name="_runtime"]) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
 @media (min-width: 520px) and (max-width: 1100px) {
-	#cbi-network-interface .tr.cbi-section-table-row {
+	:is(#cbi-network-interface, #cbi-wireless-wifi-device) .tr.cbi-section-table-row {
 		grid-template-columns: 32% minmax(0, 1fr);
 	}
 
-	#cbi-network-interface .cbi-section-actions {
+	:is(#cbi-network-interface, #cbi-wireless-wifi-device) .cbi-section-actions {
 		grid-column: 1 / -1;
 	}
 
-	#cbi-network-interface .cbi-section-actions > div {
+	:is(#cbi-network-interface, #cbi-wireless-wifi-device) .cbi-section-actions > div {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	#cbi-wireless-wifi-device .cbi-section-actions > div:has(> :nth-child(4)) {
+		grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(150px, 1.5fr);
+	}
+}
+
+@media (min-width: 600px) and (max-width: 1100px) {
+	#cbi-wireless-wifi-iface .tr.cbi-section-table-row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	#cbi-wireless-wifi-iface .td:is(.cbi-section-table-titles, .cbi-section-actions) {
+		grid-column: 1 / -1;
 	}
 }
