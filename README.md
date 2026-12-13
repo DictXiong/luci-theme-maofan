@@ -39,7 +39,7 @@ make defconfig
 
 ```sh
 python3 -B tests/test_integration.py
-node --test tests/core.test.mjs
+node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
 

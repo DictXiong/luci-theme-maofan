@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-2';
+var VERSION = '1.3.0-4';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -883,7 +883,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION + '-18';
+	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -1466,7 +1466,7 @@ function mount(root, api) {
 					updateView(latest);
 			}
 		}, 'mf-btn mf-primary mf-reboot-btn', 'reboot');
-		var top = add(el('div', 'mf-top'), [topLeft, rebootBtn]);
+		var top = add(el('div', 'mf-top'), [topLeft, api.canReboot ? rebootBtn : null]);
 
 		// Status banner
 		var statusDot = el('span', 'mf-pulse-dot');
@@ -1864,22 +1864,26 @@ function mount(root, api) {
 		var urls = api.urls || {};
 		var wifiCard = el('section', 'mf-card mf-wifi-card');
 		var wifiManageLink = el('a', 'mf-card-link', _('Manage ›', 'maofan'));
-		wifiManageLink.href = urls.wireless || '/cgi-bin/luci/admin/network/wireless';
-		var wifiCardHead = cardHeader('wifi', _('Wi-Fi', 'maofan'), 'mf-down', wifiManageLink);
+		if (urls.wireless)
+			wifiManageLink.href = urls.wireless;
+		var wifiCardHead = cardHeader('wifi', _('Wi-Fi', 'maofan'), 'mf-down', urls.wireless ? wifiManageLink : null);
 		var wifiListEl = el('div', 'mf-wifi-list');
 		add(wifiCard, [wifiCardHead, wifiListEl]);
 
 		var quickCard = el('section', 'mf-card mf-quick-card');
-		var quickGrid = add(el('div', 'mf-quick-grid'), [
-			add(el('a', 'mf-quick-item'), [icon('wired', 'mf-ico'), el('span', '', _('Interfaces', 'maofan'))]),
-			add(el('a', 'mf-quick-item'), [icon('alert', 'mf-ico'), el('span', '', _('Firewall', 'maofan'))]),
-			add(el('a', 'mf-quick-item'), [icon('clock', 'mf-ico'), el('span', '', _('System log', 'maofan'))]),
-			add(el('a', 'mf-quick-item'), [icon('disk', 'mf-ico'), el('span', '', _('Software', 'maofan'))])
-		]);
-		quickGrid.children[0].href = urls.network || '/cgi-bin/luci/admin/network/network';
-		quickGrid.children[1].href = urls.firewall || '/cgi-bin/luci/admin/network/firewall';
-		quickGrid.children[2].href = urls.syslog || '/cgi-bin/luci/admin/status/syslog';
-		quickGrid.children[3].href = urls.software || '/cgi-bin/luci/admin/system/package-manager';
+		var quickGrid = el('div', 'mf-quick-grid');
+		function shortcut(url, iconName, title) {
+			if (!url)
+				return;
+			var link = add(el('a', 'mf-quick-item'), [icon(iconName, 'mf-ico'), el('span', '', title)]);
+			link.href = url;
+			quickGrid.appendChild(link);
+		}
+		shortcut(urls.network, 'wired', _('Interfaces', 'maofan'));
+		shortcut(urls.firewall, 'alert', _('Firewall', 'maofan'));
+		shortcut(urls.syslog, 'clock', _('System log', 'maofan'));
+		shortcut(urls.software, 'disk', _('Software', 'maofan'));
+		quickCard.hidden = !quickGrid.childElementCount;
 		add(quickCard, [cardHeader('devices', _('Shortcuts', 'maofan'), ''), quickGrid]);
 		quickCard.style.display = 'none';
 

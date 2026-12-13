@@ -58,30 +58,23 @@ var reboot = rpc.declare({
 	expect: {}
 });
 
-function hasMenuPath(tree, path) {
-	if (!tree || typeof tree !== 'object' || !path)
-		return false;
-	var parts = String(path).split('/');
+// The menu tree retains disabled entries (e.g. WISP on a bridged AP).
+// Walk the same visible children as the navigation, including LuCI aliases.
+function menuEntry(tree, path) {
 	var node = tree;
-	for (var i = 0; i < parts.length; i++) {
-		if (!node || !node.children || !node.children[parts[i]])
-			return false;
-		node = node.children[parts[i]];
+	for (var name of path.split('/')) {
+		if (!node)
+			return null;
+		node = ui.menu.getChildren(node).find(function(child) { return child.name === name; });
 	}
-	return true;
+	return node || null;
 }
 
-function resolveMenuUrl(tree, candidates, fallback) {
-	var picked = fallback;
-	if (tree && Array.isArray(candidates)) {
-		for (var i = 0; i < candidates.length; i++) {
-			if (hasMenuPath(tree, candidates[i])) {
-				picked = candidates[i];
-				break;
-			}
-		}
-	}
-	return (typeof L !== 'undefined' && L.url) ? L.url(picked) : ('/cgi-bin/luci/' + picked);
+function menuUrl(tree, ...paths) {
+	for (var path of paths)
+		if (menuEntry(tree, path))
+			return L.url(path);
+	return null;
 }
 
 // Reuse wrtmesh's own client grouping, access checks and topology renderer.
@@ -112,6 +105,7 @@ return view.extend({
 	},
 	render: function(menuTree) {
 		var root = E('div', { 'id': 'maofan-root' });
+		var rebootMenu = menuEntry(menuTree, 'admin/system/reboot');
 		dashboard.mount(root, {
 			snapshot: function(includeHistory) {
 				return snapshot(!!includeHistory);
@@ -149,16 +143,17 @@ return view.extend({
 			configImport: function(payload) {
 				return configImport(typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
 			},
-			dhcpUrl: hasMenuPath(menuTree, 'admin/network/dhcp') ? L.url('admin/network/dhcp') : null,
+			dhcpUrl: menuUrl(menuTree, 'admin/network/dhcp'),
 			urls: {
-				wisp: hasMenuPath(menuTree, 'admin/network/wisp') ? L.url('admin/network/wisp') : null,
-				wireless: resolveMenuUrl(menuTree, ['admin/network/wireless'], 'admin/network/wireless'),
-				network: resolveMenuUrl(menuTree, ['admin/network/network'], 'admin/network/network'),
-				firewall: resolveMenuUrl(menuTree, ['admin/network/firewall'], 'admin/network/firewall'),
-				syslog: resolveMenuUrl(menuTree, ['admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'], 'admin/status/syslog'),
-				software: resolveMenuUrl(menuTree, ['admin/system/package-manager', 'admin/system/opkg'], 'admin/system/package-manager')
+				wisp: menuUrl(menuTree, 'admin/network/wisp'),
+				wireless: menuUrl(menuTree, 'admin/network/wireless'),
+				network: menuUrl(menuTree, 'admin/network/network'),
+				firewall: menuUrl(menuTree, 'admin/network/firewall'),
+				syslog: menuUrl(menuTree, 'admin/status/logs/syslog', 'admin/status/logs', 'admin/status/syslog'),
+				software: menuUrl(menuTree, 'admin/system/package-manager', 'admin/system/opkg')
 			},
 			nat: nat,
+			canReboot: !!rebootMenu && !rebootMenu.readonly,
 			reboot: function() {
 				return new Promise(function(resolve, reject) {
 					ui.showModal(_('Reboot', 'maofan'), [
@@ -186,7 +181,7 @@ return view.extend({
 				});
 			}
 		});
-		if (!hasMenuPath(menuTree, 'admin/network/wrtmesh'))
+		if (!menuEntry(menuTree, 'admin/network/wrtmesh'))
 			return root;
 		var container = E('div', {}, [root]);
 		mountMesh(container).catch(function(err) { console.warn('Mesh', err); });
