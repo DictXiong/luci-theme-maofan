@@ -27,12 +27,13 @@ const item = (children = {}, satisfied = true) => ({ satisfied, title: 'Item', c
 
 test('AP and gateway respect the visible menu and custom LuCI URL prefix', () => {
 	const wisp = item({}, false);
-	const network = item({ wisp, dhcp: item(), wireless: item(), firewall: item({}, false) });
+	const network = item({ wisp, wrtmesh: item(), dhcp: item(), wireless: item(), firewall: item({}, false) });
 	const reboot = item();
 	const tree = item({ admin: item({ network, system: item({ reboot, opkg: item() }) }) });
 	let api = dashboard(tree);
 	assert.equal(api.urls.wisp, null);
 	assert.equal(api.urls.wireless, '/mount/admin/network/wireless');
+	assert.equal(api.urls.mesh, '/mount/admin/network/wrtmesh');
 	assert.equal(api.dhcpUrl, '/mount/admin/network/dhcp');
 	assert.equal(api.urls.software, '/mount/admin/system/opkg');
 	assert.equal(api.urls.firewall, null);
@@ -46,6 +47,7 @@ test('AP and gateway respect the visible menu and custom LuCI URL prefix', () =>
 	api = dashboard(tree);
 	assert.equal(api.urls.wisp, null);
 	assert.equal(api.dhcpUrl, null);
+	assert.equal(api.urls.mesh, null);
 	assert.equal(api.canReboot, false);
 });
 

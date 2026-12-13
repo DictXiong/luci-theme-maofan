@@ -79,21 +79,17 @@ function menuUrl(tree, ...paths) {
 
 // Reuse wrtmesh's own client grouping, access checks and topology renderer.
 // A missing optional module must not break the rest of the dashboard.
-async function mountMesh(container) {
+async function mountMesh(body) {
 	var mesh = await L.resolveDefault(L.require('view.status.include.65_wrtmesh'), null);
 	if (!mesh)
-		return;
-	var body = E('div');
-	container.appendChild(E('section', { 'class': 'cbi-section mf-mesh' }, [
-		E('h3', {}, E('a', { 'href': L.url('admin/network/wrtmesh') }, _('Mesh'))),
-		body
-	]));
+		return false;
 	async function refresh() {
 		var result = await L.resolveDefault(mesh.load(), null);
-		body.replaceChildren(mesh.render(result));
+		body.replaceChildren(mesh.render(result, { embedded: true }));
 	}
 	await refresh();
 	poll.add(refresh, 10);
+	return true;
 }
 
 return view.extend({
@@ -107,6 +103,7 @@ return view.extend({
 		var root = E('div', { 'id': 'maofan-root' });
 		var rebootMenu = menuEntry(menuTree, 'admin/system/reboot');
 		dashboard.mount(root, {
+			mountMesh: mountMesh,
 			snapshot: function(includeHistory) {
 				return snapshot(!!includeHistory);
 			},
@@ -145,6 +142,7 @@ return view.extend({
 			},
 			dhcpUrl: menuUrl(menuTree, 'admin/network/dhcp'),
 			urls: {
+				mesh: menuUrl(menuTree, 'admin/network/wrtmesh'),
 				wisp: menuUrl(menuTree, 'admin/network/wisp'),
 				wireless: menuUrl(menuTree, 'admin/network/wireless'),
 				network: menuUrl(menuTree, 'admin/network/network'),
@@ -181,11 +179,7 @@ return view.extend({
 				});
 			}
 		});
-		if (!menuEntry(menuTree, 'admin/network/wrtmesh'))
-			return root;
-		var container = E('div', {}, [root]);
-		mountMesh(container).catch(function(err) { console.warn('Mesh', err); });
-		return container;
+		return root;
 	},
 	handleSaveApply: null,
 	handleSave: null,

@@ -185,6 +185,17 @@ function createSignalBarsSvg(bars, cls) {
 	return svg;
 }
 
+function signalReading(dbm) {
+	if (dbm == null)
+		return el('span', 'mf-note', '—');
+	var q = signalQuality(dbm);
+	var node = add(el('span', 'mf-signal'), [
+		createSignalBarsSvg(q.bars, q.cls), el('span', '', dbm + ' dBm')
+	]);
+	node.title = q.text;
+	return node;
+}
+
 function createMiniAreaChart(history) {
 	var W = 388, H = 96, X0 = 8, X1 = 380, Y0 = 10, Y1 = 86;
 	var svg = svgNode('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': _('Recent device traffic', 'maofan'), class: 'mf-drawer-chart-svg' });
@@ -2428,10 +2439,10 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			], dhcpSub));
 		} else if (w) {
 			setText(qualityTitle, _('Wireless quality', 'maofan'));
-			var sq = signalQuality(w.signal);
+			var link = core.wirelessMetrics(w);
+			var sq = signalQuality(link.signal);
 			tiles.push(makeQualityTile(_('Signal strength', 'maofan'), [
-				createSignalBarsSvg(sq.bars, sq.cls),
-				el('strong', 'mf-dr-qval', w.signal != null ? (w.signal + ' dBm') : '—'),
+				add(el('strong', 'mf-dr-qval'), [signalReading(link.signal)]),
 				el('span', 'mf-badge-sm ' + sq.cls, sq.text)
 			], w.noise != null ? ((_('Noise', 'maofan') + ' ') + w.noise + ' dBm') : _('Wireless signal', 'maofan')));
 
@@ -2444,11 +2455,9 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 				el('strong', 'mf-dr-qval', specMain)
 			], specSubParts.join(' · ')));
 
-			var rxStr = w.rx_rate != null ? ('↓ ' + Math.round(w.rx_rate) + ' Mbps') : '—';
-			var txStr = w.tx_rate != null ? ('↑ ' + Math.round(w.tx_rate) + (' ' + _('Mbps · Negotiated', 'maofan'))) : _('Negotiated rate', 'maofan');
 			tiles.push(makeQualityTile(_('Negotiated rate', 'maofan'), [
-				el('strong', 'mf-dr-qval', rxStr)
-			], txStr));
+				el('strong', 'mf-dr-qval', '↓ ' + link.down)
+			], '↑ ' + link.up));
 
 			tiles.push(makeQualityTile(_('Active connections', 'maofan'), [
 				el('strong', 'mf-dr-qval', connsCount + (' ' + _('flows', 'maofan'))),
@@ -2534,6 +2543,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 }
 
 return baseclass.extend({
+	signalReading: signalReading,
 	EXTRA_ICONS: EXTRA_ICONS,
 	createConnectionsModal: createConnectionsModal,
 	createDeviceDrawer: createDeviceDrawer

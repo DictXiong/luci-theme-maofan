@@ -879,8 +879,24 @@ msgid "Matched"
 msgstr "匹配"
 
 msgctxt "maofan"
-msgid "Mbps · Negotiated"
-msgstr "Mbps · 物理协商"
+msgid "Link rate"
+msgstr "协商速率"
+
+msgctxt "maofan"
+msgid "Live rate"
+msgstr "实时速率"
+
+msgctxt "maofan"
+msgid "Signal"
+msgstr "信号"
+
+msgctxt "maofan"
+msgid "Download (AP TX)"
+msgstr "下载（AP 发送）"
+
+msgctxt "maofan"
+msgid "Upload (AP RX)"
+msgstr "上传（AP 接收）"
 
 msgctxt "maofan"
 msgid "Memory"
@@ -1809,10 +1825,6 @@ msgstr "· 内核未开启字节统计，按连接数展示"
 msgctxt "maofan"
 msgid "· LAN included"
 msgstr "· 已含内网"
-
-msgctxt "maofan"
-msgid "· Signal"
-msgstr "· 信号"
 
 msgctxt "maofan"
 msgid "· Total"

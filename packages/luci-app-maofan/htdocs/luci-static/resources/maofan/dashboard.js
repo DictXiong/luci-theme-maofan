@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-5';
+var VERSION = '1.3.0-6';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -883,7 +883,7 @@ function mount(root, api) {
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
-	css.href = (typeof L !== 'undefined' ? L.resource() : '/resources') + '/maofan/dashboard.css?v=' + VERSION;
+	css.href = (typeof L !== 'undefined' ? L.resource('maofan/dashboard.css') : '/resources/maofan/dashboard.css') + '?v=' + VERSION;
 	document.head.appendChild(css);
 	root.classList.add('mf-dashboard');
 
@@ -1758,12 +1758,13 @@ function mount(root, api) {
 		var table = el('table', 'mf-table');
 		var headRow = el('tr');
 		var colAccessTh = el('th', '', _('Access', 'maofan'));
-		var colDownTh = el('th', '', _('Download', 'maofan'));
-		var colUpTh = el('th', '', _('Upload', 'maofan'));
+		var colSignalTh = el('th', '', _('Signal', 'maofan'));
+		var colLinkTh = el('th', '', _('Link rate', 'maofan'));
+		var colLiveTh = el('th', '', _('Live rate', 'maofan'));
 		var colLastSeenTh = el('th', '', _('Last seen', 'maofan'));
 		colLastSeenTh.style.display = 'none';
 		var totalColTh = el('th', 'is-right', _('Traffic today', 'maofan'));
-		add(headRow, [el('th', '', _('Device', 'maofan')), colAccessTh, colDownTh, colUpTh, colLastSeenTh, totalColTh]);
+		add(headRow, [el('th', '', _('Device', 'maofan')), colAccessTh, colSignalTh, colLinkTh, colLiveTh, colLastSeenTh, totalColTh]);
 		table.appendChild(add(el('thead'), [headRow]));
 		var tableBody = el('tbody');
 		table.appendChild(tableBody);
@@ -1905,6 +1906,19 @@ function mount(root, api) {
 		]);
 
 		add(root, [top, statusEl, errorEl, metrics, rowMid, rowBottom, wifiCard]);
+		if (urls.mesh && api.mountMesh) {
+			var meshBody = el('div');
+			var meshLink = el('a', 'mf-card-link', _('Manage ›', 'maofan'));
+			meshLink.href = urls.mesh;
+			var meshCard = add(el('section', 'mf-card mf-mesh'), [
+				cardHeader('wired', _('Mesh'), 'mf-down', meshLink), meshBody
+			]);
+			meshCard.hidden = true;
+			root.appendChild(meshCard);
+			api.mountMesh(meshBody).then(function(loaded) {
+				meshCard.hidden = !loaded;
+			}).catch(function(err) { console.warn('Mesh', err); });
+		}
 
 		var overlayHelpers = {
 			icon: icon,
@@ -1982,8 +1996,9 @@ function mount(root, api) {
 			periodBtnMonth: periodBtnMonth,
 			periodBtnToday: periodBtnToday,
 			colAccessTh: colAccessTh,
-			colDownTh: colDownTh,
-			colUpTh: colUpTh,
+			colSignalTh: colSignalTh,
+			colLinkTh: colLinkTh,
+			colLiveTh: colLiveTh,
 			colLastSeenTh: colLastSeenTh,
 			totalColTh: totalColTh,
 			tableBody: tableBody,
@@ -2035,6 +2050,17 @@ function mount(root, api) {
 		}
 	}
 
+	function deviceRate(down, spark) {
+		var label = down ? _('Download (AP TX)', 'maofan') : _('Upload (AP RX)', 'maofan');
+		var value = el('span', 'mf-rate-num', '—');
+		var line = add(el('span', 'mf-rate-cell'), [
+			icon(down ? 'down' : 'up', down ? 'mf-down' : 'mf-up'),
+			el('span', 'mf-rate-label', label + ' '), value, spark
+		]);
+		line.title = label;
+		return { line: line, value: value };
+	}
+
 	function createDeviceRow(mac, initialIconKey) {
 		var tr = el('tr');
 
@@ -2052,28 +2078,25 @@ function mount(root, api) {
 
 		var accessIcoWrap = el('span', 'mf-access-ico');
 		var accessText = el('span', '', '');
-		var accessTd = el('td');
+		var accessTd = el('td', 'mf-access-td');
 		accessTd.appendChild(add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText]));
 
-		var downSpark = el('span', 'mf-spark-wrap');
-		var downText = el('span', 'mf-rate-num mf-down', '—');
-		var downTd = el('td');
-		downTd.appendChild(add(el('div', 'mf-rate-cell'), [downSpark, downText]));
-
-		var upSpark = el('span', 'mf-spark-wrap');
-		var upText = el('span', 'mf-rate-num mf-up', '—');
-		var upTd = el('td');
-		upTd.appendChild(add(el('div', 'mf-rate-cell'), [upSpark, upText]));
+		var signalTd = el('td', 'mf-signal-td');
+		var linkDown = deviceRate(true), linkUp = deviceRate(false);
+		var linkTd = add(el('td', 'mf-link-td'), [linkDown.line, linkUp.line]);
+		var downSpark = el('span', 'mf-spark-wrap'), upSpark = el('span', 'mf-spark-wrap');
+		var down = deviceRate(true, downSpark), up = deviceRate(false, upSpark);
+		var liveTd = add(el('td', 'mf-live-td'), [down.line, up.line]);
 
 		var lastSeenTd = el('td', 'mf-lastseen-cell', '—');
 		lastSeenTd.style.display = 'none';
 
 		var totalTd = el('td', 'is-right mf-total-cell', '—');
 
-		downTd.dataset.label = ui.colDownTh.textContent;
-		upTd.dataset.label = ui.colUpTh.textContent;
+		linkTd.dataset.label = ui.colLinkTh.textContent;
+		liveTd.dataset.label = ui.colLiveTh.textContent;
 		lastSeenTd.dataset.label = ui.colLastSeenTh.textContent;
-		add(tr, [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
+		add(tr, [nameTd, accessTd, signalTd, linkTd, liveTd, lastSeenTd, totalTd]);
 
 		tr.onclick = function() {
 			var found = allDeviceList.find(function(item) { return item.client.mac === mac; });
@@ -2090,12 +2113,15 @@ function mount(root, api) {
 			accessType: null,
 			accessIcoWrap: accessIcoWrap,
 			accessText: accessText,
-			downTd: downTd,
+			signalTd: signalTd,
+			linkTd: linkTd,
+			linkDown: linkDown.value,
+			linkUp: linkUp.value,
+			liveTd: liveTd,
 			downSpark: downSpark,
-			downText: downText,
-			upTd: upTd,
+			downText: down.value,
 			upSpark: upSpark,
-			upText: upText,
+			upText: up.value,
 			lastSeenTd: lastSeenTd,
 			totalTd: totalTd
 		};
@@ -2110,8 +2136,7 @@ function mount(root, api) {
 		var desiredNodes = [];
 
 		setText(ui.colAccessTh, isOfflineTab ? _('Last access', 'maofan') : _('Access', 'maofan'));
-		ui.colDownTh.style.display = isOfflineTab ? 'none' : '';
-		ui.colUpTh.style.display = isOfflineTab ? 'none' : '';
+		ui.colSignalTh.hidden = ui.colLinkTh.hidden = ui.colLiveTh.hidden = isOfflineTab;
 		ui.colLastSeenTh.style.display = isOfflineTab ? '' : 'none';
 
 		visible.forEach(function(d) {
@@ -2148,17 +2173,22 @@ function mount(root, api) {
 			if (isWifi && d.client.wireless && !d.client.custom_access && d.client.wireless.bands && d.client.wireless.bands.length > 1)
 				accessLabel = 'MLO';
 			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = d.client.signal != null
-				? (rawAccess + (' ' + _('· Signal', 'maofan') + ' ') + d.client.signal + ' dBm')
-				: accessLabel;
+			entry.accessText.parentNode.title = rawAccess || accessLabel;
 
-			entry.downTd.style.display = isOfflineTab ? 'none' : '';
-			entry.upTd.style.display = isOfflineTab ? 'none' : '';
+			entry.signalTd.hidden = entry.linkTd.hidden = entry.liveTd.hidden = isOfflineTab;
 			entry.lastSeenTd.style.display = isOfflineTab ? '' : 'none';
 
 			if (isOfflineTab) {
 				setText(entry.lastSeenTd, formatLastSeen(d.client.last_seen, nowSec));
 			} else {
+				var link = core.wirelessMetrics(d.client.wireless);
+				if (entry.signal !== link.signal) {
+					entry.signal = link.signal;
+					entry.signalTd.replaceChildren(overlays.signalReading(link.signal));
+				}
+				setText(entry.linkDown, link.down);
+				setText(entry.linkUp, link.up);
+				entry.linkTd.classList.toggle('is-empty', link.down === '—' && link.up === '—');
 				var hist = d.history || [];
 				var rxHist = hist.map(function(pt) { return pt[0]; });
 				var txHist = hist.map(function(pt) { return pt[1]; });

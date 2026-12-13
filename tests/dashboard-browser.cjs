@@ -25,7 +25,8 @@ function station(name, index, selected) {
 	return {
 		name, mac: '02:00:00:00:00:0' + index, ip: '192.0.2.' + index, online: true, access: 'Wi-Fi · ' + band,
 		wireless: { device: network.device, ssid: network.ssid, band, bands,
-			links: selected.map(id => links[id]), signal: -51, wifi_gen: 'Wi-Fi 7' }
+			links: selected.map(id => links[id]), signal: -51, wifi_gen: 'Wi-Fi 7',
+			tx_rate: index === 1 ? 288.2 : 5764.8, rx_rate: index === 1 ? null : 4323.5 }
 	};
 }
 
@@ -111,7 +112,8 @@ async function run(browser) {
 		radios: [network, ...['ap1', 'ap2'].map(device => ({
 			device, ssid: 'Extra ' + device, auxiliary: true, clients: 0, links: [links[2]]
 		}))],
-		clients: [station('Legacy', 1, [0]), station('Multi', 2, [1, 2])]
+		clients: [station('Legacy', 1, [0]), station('Multi', 2, [1, 2])],
+		offline_clients: [{ name: 'Past', mac: '02:00:00:00:00:03', last_seen: 9000, online: false }]
 	};
 	await page.evaluate(({ scripts, data }) => {
 		String.prototype.format = function(...args) {
@@ -123,7 +125,9 @@ async function run(browser) {
 		window.data = data;
 		window.reads = 0;
 		window.unmount = modules.dashboard.mount(document.querySelector('main'), {
-			urls: {}, snapshot: async () => {
+			urls: { mesh: '/admin/network/wrtmesh' },
+			mountMesh: async node => { node.textContent = 'Test peer'; return true; },
+			snapshot: async () => {
 				window.reads++;
 				return structuredClone(window.data);
 			}
@@ -134,14 +138,28 @@ async function run(browser) {
 	assert.equal(await rows.count(), 1, await page.locator('main').innerText());
 	assert.equal(await rows.first().locator('.mf-wifi-ssid').innerText(), network.ssid);
 	assert.match(await page.locator('.mf-port-item').innerText(), /WAN · LAN\s+10G/);
-	for (const width of [1376, 768, 390, 320]) {
+	const multi = page.locator('.mf-table tbody tr').filter({ hasText: 'Multi' });
+	assert.equal(await multi.locator('.mf-signal').innerText(), '-51 dBm');
+	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num').allInnerTexts(), ['5764.8 Mbps', '4323.5 Mbps']);
+	assert.deepEqual(await page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' })
+		.locator('.mf-link-td .mf-rate-num').allInnerTexts(), ['288.2 Mbps', '—']);
+	assert.equal(await page.locator('.mf-mesh a').getAttribute('href'), '/admin/network/wrtmesh');
+	for (const width of [2030, 1376, 1310, 1200, 1024, 768, 560, 390, 320]) {
 		await page.setViewportSize({ width, height: 860 });
 		await page.evaluate(() => document.documentElement.dataset.darkmode = innerWidth < 500 ? 'true' : 'false');
-		const clipped = await page.locator('.mf-table-wrap,.mf-wifi-link,.mf-wifi-row,.mf-port-item').evaluateAll(
+		const wifi = await page.locator('.mf-wifi-card').boundingBox();
+		const mesh = await page.locator('.mf-mesh').boundingBox();
+		assert.deepEqual([mesh.x, mesh.width], [wifi.x, wifi.width], 'Mesh aligns with Wi-Fi at ' + width);
+		const clipped = await page.locator('.mf-table-wrap,.mf-table td,.mf-rate-cell,.mf-signal,.mf-wifi-link,.mf-wifi-row,.mf-port-item').evaluateAll(
 			nodes => nodes.filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2).map(n => n.className));
 		assert.deepEqual(clipped, [], 'clipped at ' + width);
 	}
 	const clear = page.locator('.mf-wf-filter-clear'), names = page.locator('.mf-dev-name:visible');
+	await page.locator('.mf-client-tabs button').last().click();
+	assert.deepEqual(await names.allInnerTexts(), ['Past']);
+	assert.equal(await page.locator('.mf-signal-td:visible,.mf-link-td:visible,.mf-live-td:visible').count(), 0);
+	assert.equal(await page.locator('.mf-lastseen-cell:visible').count(), 1);
+	await page.locator('.mf-client-tabs button').first().click();
 	for (const [i, name] of ['Legacy', 'Multi', 'Multi'].entries()) {
 		await rows.first().locator('.mf-wifi-link button').nth(i).click();
 		assert.deepEqual(await names.allInnerTexts(), [name]);
@@ -154,7 +172,10 @@ async function run(browser) {
 	await page.locator('.mf-wifi-extra summary').press('Enter');
 	assert.equal(await rows.count(), 3);
 	const reads = await page.evaluate(() => window.reads);
+	await page.evaluate(() => { window.data.clients[1].wireless = null; window.data.clients[1].access = 'Wired'; });
 	await page.waitForFunction(n => window.reads > n, reads);
+	assert.equal(await multi.locator('.mf-signal-td').innerText(), '—');
+	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num:visible').allInnerTexts(), ['—']);
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
 	await page.evaluate(() => window.unmount());

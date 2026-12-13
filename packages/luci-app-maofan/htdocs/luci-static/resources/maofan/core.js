@@ -150,6 +150,20 @@ function rate(v) {
 	return p.unit ? (p.num + ' ' + p.unit) : p.num;
 }
 
+// iwinfo reports the AP's perspective. Snapshot rates are already in Mbps,
+// unlike the byte counters used for the live traffic column.
+function wirelessMetrics(wifi) {
+	function link(v) {
+		return Number.isFinite(v) && v > 0 ? v.toFixed(1) + ' Mbps' : '—';
+	}
+	var dbm = wifi && wifi.signal;
+	return {
+		signal: Number.isFinite(dbm) && dbm >= -127 && dbm < 0 ? dbm : null,
+		down: link(wifi && wifi.tx_rate),
+		up: link(wifi && wifi.rx_rate)
+	};
+}
+
 function bytes(v) {
 	if (v == null || !Number.isFinite(v))
 		return '—';
@@ -268,6 +282,7 @@ return baseclass.extend({
 	mergeHistory: mergeHistory,
 	rateParts: rateParts,
 	rate: rate,
+	wirelessMetrics: wirelessMetrics,
 	bytes: bytes,
 	summarizeWans: summarizeWans
 });

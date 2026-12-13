@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 const source = new URL('../packages/luci-app-maofan/htdocs/luci-static/resources/maofan/core.js', import.meta.url);
 const core = Function('baseclass', '_', readFileSync(source, 'utf8'))({ extend: value => value }, text => text);
 
+assert.deepEqual(core.wirelessMetrics({ signal: -54, tx_rate: 960.70000001, rx_rate: 172 }),
+	{ signal: -54, down: '960.7 Mbps', up: '172.0 Mbps' });
+assert.deepEqual(core.wirelessMetrics({ signal: -80, rx_rate: 6 }), { signal: -80, down: '—', up: '6.0 Mbps' });
+for (const wifi of [undefined, null, {}, { signal: 0, rx_rate: -1, tx_rate: 0 },
+	{ signal: -128, rx_rate: NaN, tx_rate: Infinity }])
+	assert.deepEqual(core.wirelessMetrics(wifi), { signal: null, down: '—', up: '—' });
+
 const configured = { enabled: true, mode: 'hw' };
 assert.equal(core.offloadStatus(configured).hint, 'Connection tracking is unavailable');
 assert.equal(core.offloadStatus({ ...configured, hw_flows: false }).text, 'HW configured');
