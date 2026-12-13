@@ -1762,3 +1762,113 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		display: none;
 	}
 }
+
+/* LuCI buttons may break long labels, but only at a word boundary if possible. */
+button, input[type="button"], input[type="reset"], input[type="submit"] {
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+#wisp .wisp-modes [aria-pressed="true"] {
+	background: var(--mf-info-bg);
+	border-color: var(--mf-info-fg);
+	color: var(--mf-info-fg);
+}
+
+/* Airoha injects its palette on first load. Follow the live theme switch
+ * as well, including when it differs from the OS preference. */
+html[data-darkmode] .airoha-page {
+	--ds-text-muted: #596575;
+	--ds-primary-text: var(--mf-info-fg);
+	--ds-border: var(--mf-border);
+	--ds-fs-xs: .86em;
+}
+
+html[data-darkmode="true"] .airoha-page {
+	--ds-text-muted: #abb7c9;
+	--ds-ok: #5bd591;
+	--ds-warn: #ffc471;
+	--ds-error: #ff9099;
+	--ai-npu: #60d7ef;
+	--ai-cpu: #ffa76c;
+	--ai-load: #ffce7a;
+}
+
+.airoha-page .ai-grid--2 {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr));
+}
+
+.airoha-page .ai-grid > * {
+	min-width: 0;
+}
+
+#view .fac-dashboard {
+	--fac-card-bg: var(--mf-card);
+	--fac-border: var(--mf-border);
+	--fac-muted: var(--mf-muted);
+	--fac-text: var(--mf-ink);
+	--fac-input-bg: var(--mf-card-subtle);
+	--fac-red: var(--mf-danger-fg);
+	--fac-green: var(--mf-ok-fg);
+	--fac-amber: var(--mf-warn-fg);
+}
+
+#view .fac-dashboard .fac-kv dd {
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	#localtime ~ .control-group {
+		display: flex;
+		flex-wrap: wrap;
+		height: auto;
+		gap: 6px;
+		margin-top: 6px;
+	}
+
+	#localtime ~ .control-group .cbi-button {
+		flex: 1 1 auto;
+		margin: 0;
+	}
+
+	.airoha-page .ai-section-head--tight {
+		flex-wrap: wrap;
+	}
+
+	.airoha-page .ai-section-head--tight h3 {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	#view .fac-dashboard .fac-kv {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 2px;
+	}
+
+	#view .fac-dashboard .fac-kv dd {
+		margin-bottom: 8px;
+	}
+}
+
+@media (max-width: 420px) {
+	body[data-page="admin-status-overview"] .cbi-progressbar {
+		min-width: 0;
+	}
+
+	/* Leave room for the full memory/connection value above its bar. */
+	body[data-page="admin-status-overview"] .table:has(.cbi-progressbar),
+	body[data-page="admin-status-overview"] .table:has(.cbi-progressbar) tbody,
+	body[data-page="admin-status-overview"] .table:has(.cbi-progressbar) tr,
+	body[data-page="admin-status-overview"] .table:has(.cbi-progressbar) tr > td {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	body[data-page="admin-status-overview"] .table:has(.cbi-progressbar) tr > td:first-child {
+		padding-bottom: 0;
+		border-bottom: 0;
+		font-weight: 600;
+	}
+}

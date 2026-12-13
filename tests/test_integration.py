@@ -20,6 +20,19 @@ RESOURCES = APP / 'htdocs/luci-static/resources'
 
 
 class IntegrationTests(unittest.TestCase):
+    def test_browser_asset_revisions(self):
+        def version(package):
+            makefile = (package / 'Makefile').read_text()
+            fields = dict(re.findall(r'^PKG_(VERSION|RELEASE):=(\S+)$', makefile, re.M))
+            return fields['VERSION'] + '-' + fields['RELEASE']
+
+        templates = THEME / 'ucode/template/themes/maofan'
+        theme = version(THEME)
+        for name, asset in [('header', 'cascade.css'), ('sysauth', 'login.css'), ('footer', 'theme.js')]:
+            self.assertIn(asset + '?v=' + theme + '"', (templates / (name + '.ut')).read_text())
+        self.assertIn('MaoFan ' + theme.replace('-', '-r'), (templates / 'footer.ut').read_text())
+        self.assertIn("var VERSION = '" + version(APP) + "'", (RESOURCES / 'maofan/dashboard.js').read_text())
+
     def test_dashboard_follows_luci(self):
         menu = json.loads((APP / 'root/usr/share/luci/menu.d/zzz-luci-app-maofan.json').read_text())
         depends = menu['admin/dashboard']['depends']
