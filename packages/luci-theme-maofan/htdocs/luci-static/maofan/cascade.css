@@ -133,8 +133,12 @@ header .brand:hover {
 	padding-right: 29px;
 }
 
+#mf-settings-trigger[hidden] {
+	display: none !important;
+}
+
 .mf-brand-name {
-	font-size: 24px;
+	font-size: 21px;
 	font-weight: 800;
 	letter-spacing: -0.6px;
 	color: var(--mf-ink);
@@ -983,6 +987,11 @@ ul.cbi-tabmenu > li.cbi-tab > a {
 	flex-wrap: nowrap;
 }
 
+/* Hidden dependencies must also stay hidden in modals and flex layouts. */
+.cbi-value.hidden {
+	display: none !important;
+}
+
 /* Form Rows */
 .cbi-value {
 	padding: 11px 0;
@@ -1739,5 +1748,17 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 		max-width: calc(100vw - 20px);
 		padding: 14px 16px;
 		border-radius: 14px;
+	}
+}
+
+@media (max-width: 380px) {
+	.mf-brand-wrap {
+		padding-right: 0;
+	}
+	.mf-brand-name {
+		font-size: 17px;
+	}
+	.mf-brand-pill {
+		display: none;
 	}
 }

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-maofan
 PKG_VERSION:=1.3.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -10,7 +10,7 @@ define Package/luci-theme-maofan
   SECTION:=luci
   CATEGORY:=LuCI
   TITLE:=Maofan theme
-  DEPENDS:=+luci-base
+  DEPENDS:=+luci-base +luci-app-maofan
 endef
 
 define Build/Compile
@@ -27,7 +27,6 @@ endef
 define Package/luci-theme-maofan/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] && exit 0
-/etc/uci-defaults/30-luci-theme-maofan
 rm -f /tmp/luci-indexcache.*
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 exit 0
@@ -39,7 +38,9 @@ define Package/luci-theme-maofan/postrm
 [ "$$1" = upgrade ] && exit 0
 uci -q delete luci.themes.Maofan
 [ "$$(uci -q get luci.main.mediaurlbase)" != /luci-static/maofan ] || {
-	if [ -d /www/luci-static/bootstrap ]; then
+	if [ -d /www/luci-static/glass ]; then
+		uci set luci.main.mediaurlbase=/luci-static/glass
+	elif [ -d /www/luci-static/bootstrap ]; then
 		uci set luci.main.mediaurlbase=/luci-static/bootstrap
 	elif [ -d /www/luci-static/argon ]; then
 		uci set luci.main.mediaurlbase=/luci-static/argon

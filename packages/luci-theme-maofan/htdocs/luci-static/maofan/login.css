@@ -235,7 +235,7 @@ html[data-darkmode="true"] .mf-login-body.has-photo .mf-login-scrim {
 }
 
 .mf-login-brand-name {
-	font-size: 26px;
+	font-size: 24px;
 	font-weight: 800;
 	letter-spacing: -0.65px;
 	color: var(--mf-ink);

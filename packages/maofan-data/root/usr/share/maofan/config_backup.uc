@@ -67,17 +67,15 @@ function read_stdin_all(max_bytes) {
 function read_settings() {
 	let nav_layout = lc(trim('' + (cfg.get('maofan', 'main', 'nav_layout') ?? 'side')));
 	let temp_layout = lc(trim('' + (cfg.get('maofan', 'main', 'temp_layout') ?? 'grid')));
-	let wallpaper_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'bing')));
+	let wallpaper_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'gradient')));
 	let wan = trim('' + (cfg.get('maofan', 'main', 'wan') ?? 'auto'));
 	let brand_title = trim('' + (cfg.get('maofan', 'main', 'brand_title') ?? ''));
-	let update_check = (cfg.get('maofan', 'main', 'update_check') ?? '1') != '0';
 	return {
 		wan: length(wan) ? wan : 'auto',
 		nav_layout: nav_layout == 'top' ? 'top' : 'side',
 		temp_layout: temp_layout == 'stack' ? 'stack' : 'grid',
 		brand_title,
-		wallpaper_mode: (wallpaper_mode == 'local' || wallpaper_mode == 'gradient') ? wallpaper_mode : 'bing',
-		update_check
+		wallpaper_mode: wallpaper_mode == 'local' ? 'local' : 'gradient'
 	};
 }
 
@@ -120,7 +118,7 @@ if (action == 'import') {
 	} catch (e) {}
 
 	if (type(req) != 'object') {
-		print({ ok: false, error: '无效的导入请求' }, '\n');
+		print({ ok: false, error: 'Invalid import request' }, '\n');
 		exit(0);
 	}
 
@@ -134,7 +132,7 @@ if (action == 'import') {
 	}
 
 	if (type(data) != 'object' || (type(data.devices) != 'array' && type(data.settings) != 'object')) {
-		print({ ok: false, error: '备份 JSON 格式不正确，缺少 devices 或 settings 字段' }, '\n');
+		print({ ok: false, error: 'Missing devices or settings in the JSON file' }, '\n');
 		exit(0);
 	}
 
@@ -146,7 +144,6 @@ if (action == 'import') {
 	if (type(data.settings) == 'object') {
 		let st = data.settings;
 		let prev_wan = trim('' + (cfg.get('maofan', 'main', 'wan') ?? 'auto'));
-		let prev_wp = lc(trim('' + (cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'bing')));
 		if (!cfg.get('maofan', 'main'))
 			cfg.set('maofan', 'main', 'main');
 
@@ -199,13 +196,8 @@ if (action == 'import') {
 			else cfg.delete('maofan', 'main', 'brand_title');
 			updated_settings = true;
 		}
-		if (st.wallpaper_mode == 'bing' || st.wallpaper_mode == 'local' || st.wallpaper_mode == 'gradient') {
+		if (st.wallpaper_mode == 'local' || st.wallpaper_mode == 'gradient') {
 			cfg.set('maofan', 'main', 'wallpaper_mode', st.wallpaper_mode);
-			if (st.wallpaper_mode != prev_wp) need_collector_restart = true;
-			updated_settings = true;
-		}
-		if (type(st.update_check) == 'bool') {
-			cfg.set('maofan', 'main', 'update_check', st.update_check ? '1' : '0');
 			updated_settings = true;
 		}
 	}
@@ -247,7 +239,7 @@ if (action == 'import') {
 	}
 
 	if (!cfg.commit('maofan')) {
-		print({ ok: false, error: '写入配置失败' }, '\n');
+		print({ ok: false, error: 'Could not write settings' }, '\n');
 		exit(0);
 	}
 
@@ -266,4 +258,4 @@ if (action == 'import') {
 	exit(0);
 }
 
-print({ ok: false, error: '未知操作' }, '\n');
+print({ ok: false, error: 'Unknown operation' }, '\n');

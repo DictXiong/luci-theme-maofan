@@ -1,12 +1,13 @@
 {
 	"admin/dashboard": {
-		"title": "主页",
+		"title": "MaoFan dashboard",
 		"order": 1,
 		"action": {
 			"type": "view",
 			"path": "maofan/overview"
 		},
 		"depends": {
+			"uci": { "luci": { "main": { "mediaurlbase": "/luci-static/maofan" } } },
 			"acl": [ "luci-app-maofan" ]
 		}
 	}

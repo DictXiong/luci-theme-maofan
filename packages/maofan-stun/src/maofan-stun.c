@@ -23,7 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAOFAN_STUN_VER "1.3.0"
+#define MAOFAN_STUN_VER "1.3.0-2"
 #define STUN_MAGIC_COOKIE 0x2112A442u
 #define STUN_BINDING_REQ  0x0001u
 #define STUN_BINDING_RESP 0x0101u
@@ -165,109 +165,8 @@ static int create_bound_udp(const char *wan_ip, const char *wan_dev, uint16_t *o
 	return fd;
 }
 
-static int dns_skip_name(const uint8_t *buf, size_t len, size_t off) {
-	int jumps = 0;
-	while (off < len && jumps < 16) {
-		uint8_t b = buf[off];
-		if (b == 0) return (int)(off + 1);
-		if ((b & 0xC0) == 0xC0) return (int)(off + 2);
-		off += (size_t)b + 1;
-		jumps++;
-	}
-	return -1;
-}
-
-static int query_dns_a_direct(const char *domain, const char *dns_ip,
-                              const char *wan_ip, const char *wan_dev,
-                              int timeout_ms, uint32_t *out_ip) {
-	struct sockaddr_in dest;
-	memset(&dest, 0, sizeof(dest));
-	dest.sin_family = AF_INET;
-	dest.sin_port = htons(53);
-	if (inet_pton(AF_INET, dns_ip, &dest.sin_addr) != 1)
-		return 0;
-
-	int fd = create_bound_udp(wan_ip, wan_dev, NULL);
-	if (fd < 0) return 0;
-
-	uint8_t pkt[512];
-	memset(pkt, 0, sizeof(pkt));
-	fill_random(pkt, 2);
-	pkt[2] = 0x01; /* RD */
-	pkt[5] = 0x01; /* QDCOUNT = 1 */
-
-	size_t pos = 12;
-	const char *p = domain;
-	while (*p) {
-		const char *dot = strchr(p, '.');
-		size_t llen = dot ? (size_t)(dot - p) : strlen(p);
-		if (llen == 0 || llen > 63 || pos + 1 + llen + 5 >= sizeof(pkt)) {
-			close(fd);
-			return 0;
-		}
-		pkt[pos++] = (uint8_t)llen;
-		memcpy(pkt + pos, p, llen);
-		pos += llen;
-		if (!dot) break;
-		p = dot + 1;
-	}
-	pkt[pos++] = 0;
-	wr16(pkt + pos, 1); pos += 2; /* QTYPE A */
-	wr16(pkt + pos, 1); pos += 2; /* QCLASS IN */
-
-	uint8_t rx[1500];
-	ssize_t rxlen = -1;
-	for (int attempt = 0; attempt < 2; attempt++) {
-		(void)sendto(fd, pkt, pos, 0, (struct sockaddr *)&dest, sizeof(dest));
-		struct pollfd pfd = { .fd = fd, .events = POLLIN };
-		int pr = poll(&pfd, 1, timeout_ms > 1200 ? 1200 : timeout_ms);
-		if (pr <= 0 || !(pfd.revents & POLLIN)) continue;
-		struct sockaddr_in from;
-		socklen_t flen = sizeof(from);
-		ssize_t n = recvfrom(fd, rx, sizeof(rx), 0, (struct sockaddr *)&from, &flen);
-		if (n < 12) continue;
-		if (rx[0] != pkt[0] || rx[1] != pkt[1]) continue;
-		if (from.sin_addr.s_addr != dest.sin_addr.s_addr || ntohs(from.sin_port) != 53)
-			continue;
-		rxlen = n;
-		break;
-	}
-	close(fd);
-	if (rxlen < 12) return 0;
-
-	uint16_t qd = rd16(rx + 4);
-	uint16_t an = rd16(rx + 6);
-	int cur = 12;
-	for (uint16_t i = 0; i < qd; i++) {
-		cur = dns_skip_name(rx, (size_t)rxlen, (size_t)cur);
-		if (cur < 0 || cur + 4 > rxlen) return 0;
-		cur += 4;
-	}
-	for (uint16_t i = 0; i < an; i++) {
-		cur = dns_skip_name(rx, (size_t)rxlen, (size_t)cur);
-		if (cur < 0 || cur + 10 > rxlen) return 0;
-		uint16_t rtype = rd16(rx + cur);
-		uint16_t rclass = rd16(rx + cur + 2);
-		uint16_t rdlen = rd16(rx + cur + 8);
-		cur += 10;
-		if (cur + rdlen > rxlen) return 0;
-		if (rtype == 1 && rclass == 1 && rdlen == 4) {
-			uint32_t ip;
-			memcpy(&ip, rx + cur, 4);
-			if (is_public4(ip)) {
-				*out_ip = ip;
-				return 1;
-			}
-		}
-		cur += rdlen;
-	}
-	return 0;
-}
-
 static int resolve_host(const char *host, const char *forced_ip,
-                        const char *wan_ip, const char *wan_dev,
-                        const char **dns_list, int dns_cnt,
-                        int timeout_ms, uint32_t *out_ip) {
+                        uint32_t *out_ip) {
 	struct in_addr in;
 	if (forced_ip && forced_ip[0] && inet_pton(AF_INET, forced_ip, &in) == 1) {
 		*out_ip = in.s_addr;
@@ -278,7 +177,7 @@ static int resolve_host(const char *host, const char *forced_ip,
 		return 1;
 	}
 
-	/* 1. Try system resolver first; accept if real public IPv4 */
+	/* Respect the DNS policy of the router. */
 	struct addrinfo hints, *res = NULL;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
@@ -300,17 +199,6 @@ static int resolve_host(const char *host, const char *forced_ip,
 				non_fake_fallback = ip;
 		}
 		freeaddrinfo(res);
-	}
-
-	/* 2. Bypass Fake-IP via direct WAN UDP DNS queries */
-	const char *defaults[2] = { "223.5.5.5", "119.29.29.29" };
-	for (int i = 0; i < dns_cnt; i++) {
-		if (query_dns_a_direct(host, dns_list[i], wan_ip, wan_dev, timeout_ms, out_ip))
-			return 1;
-	}
-	for (int i = 0; i < 2; i++) {
-		if (query_dns_a_direct(host, defaults[i], wan_ip, wan_dev, timeout_ms, out_ip))
-			return 1;
 	}
 
 	if (non_fake_fallback) {
@@ -456,26 +344,21 @@ static void print_result(int ok, const char *server, uint16_t port,
 }
 
 int main(int argc, char **argv) {
-	const char *host = "stun6.gou.fan";
+	const char *host = NULL;
 	uint16_t port = 3478;
 	const char *forced_ip = NULL;
 	const char *wan_ip = NULL;
 	const char *wan_dev = NULL;
-	const char *dns_list[4];
-	int dns_cnt = 0;
 	int timeout_ms = 1500;
 
 	int opt;
-	while ((opt = getopt(argc, argv, "h:p:a:b:i:d:t:V")) != -1) {
+	while ((opt = getopt(argc, argv, "h:p:a:b:i:t:V")) != -1) {
 		switch (opt) {
 			case 'h': host = optarg; break;
 			case 'p': port = (uint16_t)atoi(optarg); break;
 			case 'a': forced_ip = optarg; break;
 			case 'b': wan_ip = optarg; break;
 			case 'i': wan_dev = optarg; break;
-			case 'd':
-				if (dns_cnt < 4) dns_list[dns_cnt++] = optarg;
-				break;
 			case 't':
 				timeout_ms = atoi(optarg);
 				if (timeout_ms < 300) timeout_ms = 300;
@@ -488,10 +371,11 @@ int main(int argc, char **argv) {
 				return 2;
 		}
 	}
+	if (!host || !host[0]) return 2;
 	if (!port) port = 3478;
 
 	uint32_t ip1 = 0;
-	if (!resolve_host(host, forced_ip, wan_ip, wan_dev, dns_list, dns_cnt, timeout_ms, &ip1)) {
+	if (!resolve_host(host, forced_ip, &ip1)) {
 		print_result(0, host, port, NULL, NULL, 0, "unknown", "dns_failed",
 		             "STUN 服务器无可用 IPv4 解析", "STUN 服务器无可用 IPv4 解析");
 		return 1;

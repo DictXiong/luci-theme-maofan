@@ -549,7 +549,7 @@ if (ct_file != null) {
 
 		let dev_ip = is_router ? (lan?.['ipv4-address']?.[0]?.address ?? fast_disp(owner_raw)) : (dev?.ip ?? fast_disp(owner_raw));
 		let dev_key = is_router ? '__router__' : (dev ? dev.mac : dev_ip);
-		let dev_name = is_router ? '路由器自身' : (dev ? dev.name : dev_ip);
+		let dev_name = is_router ? 'This router' : (dev ? dev.name : dev_ip);
 		let dev_icon = is_router ? 'router' : (dev ? dev.icon : null);
 		let dev_mac = dev ? dev.mac : null;
 		let is_client = !is_router && !!(dev && dev.is_client);

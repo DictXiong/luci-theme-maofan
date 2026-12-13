@@ -74,6 +74,15 @@ html[data-darkmode="true"] .mf-dashboard {
 	stroke-linejoin: round;
 }
 
+#maofan-root [hidden] {
+	display: none !important;
+}
+
+.mf-mesh {
+	margin-top: 16px;
+	overflow-x: auto;
+}
+
 /* Top bar */
 .mf-top {
 	display: flex;
@@ -91,89 +100,25 @@ html[data-darkmode="true"] .mf-dashboard {
 	flex-wrap: wrap;
 }
 
-.mf-update-pill {
-	display: inline-flex;
-	align-items: center;
-	padding: 3px 10px;
-	border-radius: 999px;
-	border: 1px solid rgba(24, 163, 186, 0.28);
-	background: var(--mf-info-bg);
-	color: var(--mf-info-fg);
-	font: inherit;
-	font-size: 11px;
-	font-weight: 650;
-	line-height: 1.4;
-	cursor: pointer;
-	white-space: nowrap;
-	transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
-}
-
-.mf-update-pill:hover {
-	border-color: var(--mf-accent);
-	transform: translateY(-1px);
-}
-
-/* Update notification modal */
-.mf-update-modal {
+/* Settings dialog */
+.mf-settings-dialog {
 	width: min(460px, 94vw);
 }
 
-.mf-upd-body {
+.mf-settings-body {
 	padding: 16px 22px 18px;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
 }
 
-.mf-upd-meta {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	flex-wrap: wrap;
-}
-
-.mf-upd-notes {
-	margin: 0;
-	padding-left: 18px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	font-size: 13px;
-	line-height: 1.55;
-	color: var(--mf-ink);
-}
-
-.mf-upd-cmd-box {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 9px 11px;
-	border-radius: 10px;
-	border: 1px solid var(--mf-border);
-	background: var(--mf-card-subtle);
-}
-
-.mf-upd-cmd-code {
-	flex: 1;
-	min-width: 0;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-size: 11.5px;
-	color: var(--mf-ink);
-	overflow-x: auto;
-	white-space: nowrap;
-}
-
-.mf-upd-foot {
+.mf-settings-footer {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
 	gap: 8px;
 	padding: 12px 22px 16px;
 	border-top: 1px solid var(--mf-border);
-}
-
-.mf-upd-go {
-	text-decoration: none;
 }
 
 .mf-model {
@@ -3152,55 +3097,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	color: var(--mf-info-fg);
 }
 
-/* Inline Static IP & Device-Gateway Panel */
-.mf-dr-static-panel {
-	gap: 12px;
-}
-
-.mf-dr-static-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.mf-dr-static-title {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-}
-
-.mf-dr-static-link {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--mf-muted);
-	text-decoration: none;
-	white-space: nowrap;
-	transition: color 0.14s ease;
-}
-
-.mf-dr-static-link:hover {
-	color: var(--mf-ink);
-	text-decoration: underline;
-}
-
-.mf-dr-static-loading {
-	padding: 8px 0;
-	text-align: center;
-}
-
-.mf-dr-static-form {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.mf-dr-field {
-	display: flex;
-	flex-direction: column;
-	gap: 5px;
-}
-
 .mf-dashboard select.mf-dr-select {
 	width: 100%;
 	height: 36px;
@@ -3211,56 +3107,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	color: var(--mf-ink);
 	font: inherit;
 	font-size: 13px;
-}
-
-.mf-dr-static-msg {
-	padding: 8px 11px;
-	border-radius: 9px;
-	font-size: 12px;
-	line-height: 1.45;
-}
-
-.mf-dr-static-msg.ok {
-	background: var(--mf-ok-bg);
-	color: var(--mf-ok-fg);
-}
-
-.mf-dr-static-msg.warn {
-	background: var(--mf-warn-bg);
-	color: var(--mf-warn-fg);
-}
-
-.mf-dr-static-msg.err {
-	background: var(--mf-danger-bg);
-	color: var(--mf-danger-fg);
-}
-
-.mf-dr-static-actions {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	flex-wrap: wrap;
-	margin-top: 2px;
-}
-
-.mf-dr-static-actions-right {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	margin-left: auto;
-}
-
-.mf-btn-danger-soft {
-	background: var(--mf-danger-bg);
-	color: var(--mf-danger-fg);
-	border-color: rgba(217, 48, 54, 0.24);
-}
-
-.mf-btn-danger-soft:hover:not(:disabled) {
-	background: var(--mf-danger);
-	color: #ffffff;
-	border-color: transparent;
 }
 
 /* Responsive Overlays */
@@ -3517,12 +3363,21 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	min-width: 0;
 }
 
+/* Keep translated metric labels clear of values, including compact cards. */
+html:not(:lang(zh)) .mf-hw-card {
+	--mf-label-width: 4.2rem;
+}
+
+.mf-hw-label {
+	overflow-wrap: anywhere;
+}
+
 /* Strict 4-column alignment for CPU / Memory / Storage rows
    Default 'grid' mode: 36px left-aligned pct so 14%/48%/81% align cleanly with temp CPU left edge
    B-mode '.is-temp-stack': 48px right-aligned pct matching 52.3℃ right-aligned temperature values */
 .mf-hw-metric-grid {
 	display: grid;
-	grid-template-columns: 38px 36px minmax(64px, 1fr) 114px;
+	grid-template-columns: var(--mf-label-width, 38px) 36px minmax(0, 1fr) 114px;
 	align-items: center;
 	gap: 10px;
 }
@@ -3538,7 +3393,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 }
 
 .mf-hw-card.is-temp-stack .mf-hw-metric-grid {
-	grid-template-columns: 38px 48px minmax(64px, 1fr) 114px;
+	grid-template-columns: var(--mf-label-width, 38px) 48px minmax(0, 1fr) 114px;
 }
 
 .mf-hw-card.is-temp-stack .mf-hw-metric-grid .mf-hw-pct {
@@ -3676,7 +3531,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 		gap: 10px;
 	}
 	.mf-hw-metric-grid {
-		grid-template-columns: 36px 36px minmax(46px, 1fr) 108px;
+		grid-template-columns: var(--mf-label-width, 36px) 36px minmax(0, 1fr) minmax(84px, 108px);
 		gap: 6px;
 	}
 }
@@ -3751,13 +3606,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	cursor: wait;
 }
 
-.mf-nat-foot {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-}
-
 /* 7-day daily bar chart interactive hover tooltip */
 .mf-daily-chart-box {
 	position: relative;
@@ -3788,35 +3636,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 
 .mf-tip-total strong {
 	color: var(--mf-ink);
-}
-
-.mf-kpi-ext-link {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-	padding: 3px 10px;
-	border-radius: 999px;
-	border: 1px solid transparent;
-	background: var(--mf-primary);
-	color: var(--mf-primary-fg);
-	font-size: 11px;
-	font-weight: 600;
-	line-height: 1.3;
-	text-decoration: none;
-	white-space: nowrap;
-	box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
-	transition: border-color 0.2s linear, box-shadow 0.2s linear, background 0.15s ease, filter 0.14s ease;
-}
-
-.mf-kpi-ext-link:hover,
-.mf-kpi-ext-link:focus-visible {
-	outline: 0;
-	color: var(--mf-primary-fg);
-	text-decoration: none;
-	background: #1f2226;
-	filter: brightness(1.06);
-	border-color: rgba(var(--focus-color-rgb, 82, 168, 236), 0.8);
-	box-shadow: 0 0 8px rgba(var(--focus-color-rgb, 82, 168, 236), 0.6);
 }
 
 /* Wireless SSID + encryption tag */
@@ -3851,7 +3670,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 /* Temperature gauges: classic 2-col ('grid', default) and aligned B-mode ('stack') */
 .mf-hw-temp-grid {
 	display: grid;
-	grid-template-columns: 38px minmax(0, 1fr);
+	grid-template-columns: var(--mf-label-width, 38px) minmax(0, 1fr);
 	align-items: center;
 	gap: 10px;
 }
@@ -3908,7 +3727,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 
 .mf-temp-grid.is-stack .mf-temp-gauge {
 	display: grid;
-	grid-template-columns: 48px minmax(64px, 1fr) 114px;
+	grid-template-columns: 48px minmax(0, 1fr) 114px;
 	align-items: center;
 	gap: 10px;
 }
@@ -3994,9 +3813,8 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	font-size: 10px;
 	color: var(--mf-muted);
 	line-height: 1.2;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .mf-feat-tile.is-on .mf-feat-k {
@@ -4053,9 +3871,8 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	font-size: 12px;
 	font-weight: 700;
 	line-height: 1.25;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .mf-feat-tile.is-on .mf-feat-v {
@@ -4174,26 +3991,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 		padding: 3px 9px;
 		white-space: nowrap;
 	}
-	.mf-nat-foot {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: 4px;
-	}
-	.mf-nat-foot .mf-note {
-		font-size: 10.5px;
-		line-height: 1.3;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.mf-kpi-ext-link {
-		padding: 2px 7px;
-		font-size: 10.5px;
-		flex: none;
-	}
-
 	/* Traffic card mobile toolbar & height */
 	.mf-card-head {
 		gap: 8px;
@@ -4248,22 +4045,22 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 
 	/* Router hardware status: avoid memory text clipping & align rows cleanly on mobile */
 	.mf-hw-metric-grid {
-		grid-template-columns: 30px 34px minmax(42px, 1fr) 98px;
+		grid-template-columns: var(--mf-label-width, 30px) 34px minmax(0, 1fr) minmax(82px, 98px);
 		gap: 6px;
 	}
 	.mf-hw-card.is-temp-stack .mf-hw-metric-grid {
-		grid-template-columns: 30px 46px minmax(42px, 1fr) 98px;
+		grid-template-columns: var(--mf-label-width, 30px) 46px minmax(0, 1fr) minmax(82px, 98px);
 	}
 	.mf-hw-metric-grid .mf-hw-pct,
 	.mf-temp-grid.is-stack .mf-temp-v {
 		font-size: 12px;
 	}
 	.mf-hw-temp-grid {
-		grid-template-columns: 30px minmax(0, 1fr);
+		grid-template-columns: var(--mf-label-width, 30px) minmax(0, 1fr);
 		gap: 6px;
 	}
 	.mf-temp-grid.is-stack .mf-temp-gauge {
-		grid-template-columns: 46px minmax(42px, 1fr) 98px;
+		grid-template-columns: 46px minmax(0, 1fr) minmax(82px, 98px);
 		gap: 6px;
 	}
 	.mf-hw-right {
@@ -4333,6 +4130,35 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	}
 }
 
+/* A translated NAT title and its test control must both fit a narrow KPI. */
+.mf-nat-card .mf-kpi-title {
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.mf-nat-card button {
+	flex: none;
+}
+
+@media (max-width: 480px) {
+	.mf-nat-card .mf-btn-ico {
+		display: none;
+	}
+}
+
+@media (max-width: 380px) {
+	.mf-nat-card .mf-kpi-ico {
+		display: none;
+	}
+	.mf-kpi-clickable .mf-kpi-link {
+		display: none;
+	}
+	.mf-kpi-clickable .mf-kpi-title::after {
+		content: " ›";
+	}
+}
+
 @media (max-width: 340px) {
 	.mf-temp-grid {
 		grid-template-columns: minmax(0, 1fr);
@@ -4344,9 +4170,9 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 }
 
 /* ============================================================================
- * v1.1.0 Settings Modal & v1.2.0 Update Modal sizing
+ * Settings dialog
  * ============================================================================ */
-.mf-update-modal {
+.mf-settings-dialog {
 	max-width: 520px;
 }
 
@@ -4401,24 +4227,6 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	font-size: 11.5px;
 	line-height: 1.5;
 	color: var(--mf-muted);
-}
-
-.mf-set-check-row {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 13px;
-	color: var(--mf-ink);
-	cursor: pointer;
-	user-select: none;
-}
-
-.mf-set-checkbox {
-	width: 15px;
-	height: 15px;
-	margin: 0;
-	accent-color: var(--mf-accent);
-	cursor: pointer;
 }
 
 .mf-set-msg {
@@ -4492,8 +4300,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	gap: 3px;
 }
 
-.mf-set-gh,
-.mf-set-sponsor {
+.mf-set-gh {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -4514,24 +4321,7 @@ html[data-darkmode="true"] .mf-cg-tooltip {
 	text-decoration: none;
 }
 
-.mf-set-sponsor:hover {
-	color: #e11d48;
-	background: rgba(225, 29, 72, 0.1);
-	text-decoration: none;
-}
-
-html[data-darkmode="true"] .mf-set-sponsor:hover {
-	color: #fb7185;
-	background: rgba(251, 113, 133, 0.14);
-}
-
 .mf-gh-ico,
-.mf-heart-ico {
-	width: 15px;
-	height: 15px;
-	display: block;
-}
-
 .mf-set-link-btn:disabled {
 	opacity: 0.55;
 	cursor: default;

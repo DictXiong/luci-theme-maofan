@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0';
+var VERSION = '1.3.0-2';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -108,8 +108,8 @@ function formatUptime(v) {
 	var h = Math.floor((v % 86400) / 3600);
 	var m = Math.floor((v % 3600) / 60);
 	if (d > 0)
-		return d + ' 天 ' + h + ' 小时';
-	return h + ' 小时 ' + m + ' 分钟';
+		return d + (' ' + _('d', 'maofan') + ' ') + h + (' ' + _('h', 'maofan'));
+	return h + (' ' + _('h', 'maofan') + ' ') + m + (' ' + _('min', 'maofan'));
 }
 
 function formatClock(unixSec, withSeconds) {
@@ -124,21 +124,21 @@ function formatClock(unixSec, withSeconds) {
 
 function formatLastSeen(ts, nowSec) {
 	if (!ts || !Number.isFinite(ts))
-		return '近期曾在线';
+		return _('Recently online', 'maofan');
 	var diff = Math.max(0, (nowSec || Math.floor(Date.now() / 1000)) - ts);
 	var d = new Date(ts * 1000);
 	var hh = String(d.getHours()).padStart(2, '0');
 	var mm = String(d.getMinutes()).padStart(2, '0');
 	if (diff < 120)
-		return '刚刚离线';
+		return _('Just disconnected', 'maofan');
 	if (diff < 3600)
-		return Math.floor(diff / 60) + ' 分钟前 · ' + hh + ':' + mm;
+		return Math.floor(diff / 60) + (' ' + _('min ago ·', 'maofan') + ' ') + hh + ':' + mm;
 	if (diff < 86400)
-		return Math.floor(diff / 3600) + ' 小时前 · ' + hh + ':' + mm;
+		return Math.floor(diff / 3600) + (' ' + _('h ago ·', 'maofan') + ' ') + hh + ':' + mm;
 	var days = Math.floor(diff / 86400);
 	if (days === 1)
-		return '昨天 ' + hh + ':' + mm;
-	return days + ' 天前 · ' + (d.getMonth() + 1) + '-' + d.getDate();
+		return (_('Yesterday', 'maofan') + ' ') + hh + ':' + mm;
+	return days + (' ' + _('days ago ·', 'maofan') + ' ') + (d.getMonth() + 1) + '-' + d.getDate();
 }
 
 function guessDeviceIcon(name) {
@@ -177,21 +177,21 @@ function guessDeviceIcon(name) {
 function formatCores(n) {
 	if (!n)
 		return '';
-	var zh = { 1: '单核', 2: '双核', 4: '四核', 6: '六核', 8: '八核', 12: '十二核', 16: '十六核' };
-	return zh[n] || (n + ' 核');
+	var zh = { 1: _('Single core', 'maofan'), 2: _('Dual core', 'maofan'), 4: _('Quad core', 'maofan'), 6: _('Six cores', 'maofan'), 8: _('Eight cores', 'maofan'), 12: _('Twelve cores', 'maofan'), 16: _('Sixteen cores', 'maofan') };
+	return zh[n] || (n + (' ' + _('cores', 'maofan')));
 }
 
 function formatWanProto(proto) {
 	var p = String(proto || '').toLowerCase();
 	if (p === 'pppoe')
-		return 'PPPoE 拨号';
+		return _('PPPoE', 'maofan');
 	if (p === 'dhcp')
-		return 'DHCP 动态';
+		return _('DHCP', 'maofan');
 	if (p === 'static')
-		return '静态 IP';
+		return _('Static IP', 'maofan');
 	if (p === 'dhcpv6')
 		return 'DHCPv6';
-	return p ? p.toUpperCase() : '未知协议';
+	return p ? p.toUpperCase() : _('Unknown protocol', 'maofan');
 }
 
 function formatHtmode(mode) {
@@ -199,7 +199,7 @@ function formatHtmode(mode) {
 	if (!s)
 		return '';
 	if (s === 'NOHT')
-		return '基础模式 · 20 MHz';
+		return _('Basic mode · 20 MHz', 'maofan');
 	var m = s.match(/^(EHT|HE|VHT|HT)(\d+)/);
 	if (m) {
 		var genMap = { EHT: 'Wi-Fi 7', HE: 'Wi-Fi 6', VHT: 'Wi-Fi 5', HT: 'Wi-Fi 4' };
@@ -210,9 +210,9 @@ function formatHtmode(mode) {
 
 function formatPortSpeed(speed, up) {
 	if (!up)
-		return '未连接';
+		return _('Disconnected', 'maofan');
 	if (speed == null || speed <= 0)
-		return '已连接';
+		return _('Connected', 'maofan');
 	if (speed >= 10000)
 		return (speed / 1000).toFixed(0) + 'G';
 	if (speed >= 1000)
@@ -287,12 +287,12 @@ function createSparkline(values, colorVar) {
 }
 
 function buildDetailText(client) {
-	var parts = ['MAC ' + client.mac, '状态 ' + client.state];
+	var parts = ['MAC ' + client.mac, (_('Status', 'maofan') + ' ') + client.state];
 	if (client.ipv6 && client.ipv6 !== client.ip)
 		parts.push('IPv6 ' + client.ipv6);
 	if (client.signal != null)
-		parts.push('无线信号 ' + client.signal + ' dBm');
-	parts.push('速率按 30 秒周期估算，受硬件加速影响');
+		parts.push((_('Wi-Fi signal', 'maofan') + ' ') + client.signal + ' dBm');
+	parts.push(_('Rates are estimated over 30 seconds and can be affected by offloading.', 'maofan'));
 	return parts.join('　·　');
 }
 
@@ -303,7 +303,18 @@ function createTrafficChart(container) {
 	tooltip.style.display = 'none';
 	add(container, [svg, tooltip]);
 
-	var X0 = 58, X1 = 706, W = X1 - X0, Y0 = 18, Y1 = 178, H = Y1 - Y0;
+	var width = 720, X0 = 58, X1 = 706, W = X1 - X0, Y0 = 18, Y1 = 178, H = Y1 - Y0;
+
+	// Keep labels legible when the plot shares a small phone screen.
+	function fitChart() {
+		var next = Math.min(720, Math.max(300, container.clientWidth || 720));
+		if (width === next)
+			return;
+		width = next;
+		X1 = width - 14;
+		svg.setAttribute('viewBox', '0 0 ' + width + ' 218');
+	}
+
 	function setAxisLeft(val) {
 		X0 = val;
 		W = X1 - X0;
@@ -352,7 +363,7 @@ function createTrafficChart(container) {
 		var rect = svg.getBoundingClientRect();
 		if (!rect.width)
 			return;
-		var svgX = ((clientX - rect.left) / rect.width) * 720;
+		var svgX = ((clientX - rect.left) / rect.width) * width;
 		if (svgX < X0 || svgX > X1 || !state.samples.length) {
 			hideHover();
 			return;
@@ -387,11 +398,11 @@ function createTrafficChart(container) {
 
 		tooltip.replaceChildren(
 			el('div', 'mf-tip-time', formatClock(best.time, true)),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.rate(best.rx))]),
-			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.rate(best.tx))])
+			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', _('Download', 'maofan')), el('strong', '', core.rate(best.rx))]),
+			add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', _('Upload', 'maofan')), el('strong', '', core.rate(best.tx))])
 		);
 		tooltip.style.display = '';
-		var leftPct = (px / 720) * 100;
+		var leftPct = (px / width) * 100;
 		tooltip.style.left = leftPct > 72 ? '' : (leftPct + '%');
 		tooltip.style.right = leftPct > 72 ? ((100 - leftPct) + '%') : '';
 		tooltip.classList.toggle('is-right', leftPct > 72);
@@ -443,6 +454,7 @@ function createTrafficChart(container) {
 	}
 
 	function updateBars(mode, stats) {
+		fitChart();
 		var rows = [];
 		var labels = [];
 		var tipTitles = [];
@@ -456,7 +468,7 @@ function createTrafficChart(container) {
 				var hhNext = String((h + 1) % 24).padStart(2, '0');
 				rows.push([pair[0] || 0, pair[1] || 0]);
 				labels.push(h % 3 === 0 || h === 23 ? (hh + ':00') : '');
-				tipTitles.push('今日 ' + hh + ':00 - ' + hhNext + ':00');
+				tipTitles.push((_('Today', 'maofan') + ' ') + hh + ':00 - ' + hhNext + ':00');
 			}
 		} else {
 			var dates = (stats && Array.isArray(stats.dates)) ? stats.dates : [];
@@ -466,19 +478,19 @@ function createTrafficChart(container) {
 				var dp = daily[d] || [0, 0];
 				var ds = dates[d] || '';
 				rows.push([dp[0] || 0, dp[1] || 0]);
-				labels.push(d === 6 ? '今日' : (ds.length >= 10 ? ds.slice(5) : ds));
-				tipTitles.push(d === 6 && ds ? ('今日 · ' + ds.slice(5)) : (ds || ('第 ' + (d + 1) + ' 天')));
+				labels.push(d === 6 ? _('Today', 'maofan') : (ds.length >= 10 ? ds.slice(5) : ds));
+				tipTitles.push(d === 6 && ds ? ((_('Today ·', 'maofan') + ' ') + ds.slice(5)) : (ds || (_('Day %d', 'maofan').format(d + 1))));
 			}
 		}
 
-		var sig = mode + '|' + curIdx + '|' + JSON.stringify(rows) + '|' + JSON.stringify(labels);
+		var sig = width + '|' + mode + '|' + curIdx + '|' + JSON.stringify(rows) + '|' + JSON.stringify(labels);
 		if (state.mode === mode && state.barSig === sig)
 			return;
 		state.mode = mode;
 		state.barSig = sig;
 		hideHover();
 
-		svg.setAttribute('aria-label', mode === 'today' ? '今日全家庭每小时上下行流量' : '最近 7 天全家庭每日上下行流量');
+		svg.setAttribute('aria-label', mode === 'today' ? _('Hourly download and upload totals today', 'maofan') : _('Daily download and upload totals over the last 7 days', 'maofan'));
 		gridLayer.replaceChildren();
 		areaLayer.replaceChildren();
 		lineLayer.replaceChildren();
@@ -510,12 +522,12 @@ function createTrafficChart(container) {
 		function showTipAt(idx, cx, rx, tx) {
 			tooltip.replaceChildren(
 				el('div', 'mf-tip-time', tipTitles[idx]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', '下载'), el('strong', '', core.bytes(rx))]),
-				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', '上传'), el('strong', '', core.bytes(tx))]),
-				add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', '全家合计'), el('strong', '', core.bytes(rx + tx))])
+				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot down'), el('span', '', _('Download', 'maofan')), el('strong', '', core.bytes(rx))]),
+				add(el('div', 'mf-tip-row'), [el('i', 'mf-tip-dot up'), el('span', '', _('Upload', 'maofan')), el('strong', '', core.bytes(tx))]),
+				add(el('div', 'mf-tip-row mf-tip-total'), [el('span', '', _('Total', 'maofan')), el('strong', '', core.bytes(rx + tx))])
 			);
 			tooltip.style.display = '';
-			var leftPct = (cx / 720) * 100;
+			var leftPct = (cx / width) * 100;
 			tooltip.style.left = leftPct > 68 ? '' : (leftPct + '%');
 			tooltip.style.right = leftPct > 68 ? ((100 - leftPct) + '%') : '';
 			tooltip.classList.toggle('is-right', leftPct > 68);
@@ -634,7 +646,7 @@ function createTrafficChart(container) {
 
 		rows.forEach(function(pair, i) {
 			var cx = X0 + slotW * (i + 0.5);
-			if (labels[i]) {
+			if (labels[i] && (slotW >= 18 || i % 6 === 0)) {
 				var xl = svgNode('text', {
 					x: cx.toFixed(1),
 					y: 204,
@@ -677,8 +689,8 @@ function createTrafficChart(container) {
 		});
 
 		if (peak <= 0) {
-			var emptyNote = svgNode('text', { x: 380, y: 102, 'font-size': 12, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-			emptyNote.textContent = isToday ? '今日按小时统计已启动，随家庭流量自动累积' : '近 7 天统计已启动，随家庭流量自动累积';
+			var emptyNote = svgNode('text', { x: width / 2, y: 102, 'font-size': 12, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
+			emptyNote.textContent = isToday ? _('Collecting hourly totals for today…', 'maofan') : _('Collecting daily totals for the last 7 days…', 'maofan');
 			axisLayer.appendChild(emptyNote);
 		}
 
@@ -691,12 +703,13 @@ function createTrafficChart(container) {
 	}
 
 	function update(samples, seconds) {
+		fitChart();
 		state.mode = 'line';
 		state.barSig = null;
 		svg.onmouseleave = null;
 		state.samples = samples;
 		state.seconds = seconds;
-		svg.setAttribute('aria-label', '最近 ' + (seconds / 60) + ' 分钟上下行流量曲线');
+		svg.setAttribute('aria-label', (_('Last', 'maofan') + ' ') + (seconds / 60) + (' ' + _('min of traffic', 'maofan')));
 
 		gridLayer.replaceChildren();
 		areaLayer.replaceChildren();
@@ -705,8 +718,8 @@ function createTrafficChart(container) {
 
 		var valid = samples.filter(function(s) { return s.rx != null; });
 		if (!valid.length) {
-			var emptyText = svgNode('text', { x: 360, y: 108, 'font-size': 13, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
-			emptyText.textContent = '正在采集真实流量…';
+			var emptyText = svgNode('text', { x: width / 2, y: 108, 'font-size': 13, 'text-anchor': 'middle', fill: 'var(--mf-muted)' });
+			emptyText.textContent = _('Collecting traffic data…', 'maofan');
 			axisLayer.appendChild(emptyText);
 			hideHover();
 			return;
@@ -809,7 +822,7 @@ function createTrafficChart(container) {
 		});
 
 		// X-axis clock labels
-		var ticks = 5;
+		var ticks = Math.min(5, Math.max(2, Math.floor(W / 76)));
 		for (var k = 0; k <= ticks; k++) {
 			var txPos = X0 + (k / ticks) * W;
 			var ts = Math.round(start + (k / ticks) * seconds);
@@ -865,11 +878,8 @@ function mount(root, api) {
 	var selectedMac = null;
 	var connModal = null;
 	var deviceDrawer = null;
-	var updateChecked = false;
-	var updateModal = null;
 	var settingsModal = null;
 	var settingsEpoch = 0;
-	var latestUpdateInfo = null;
 
 	var css = document.createElement('link');
 	css.rel = 'stylesheet';
@@ -899,8 +909,6 @@ function mount(root, api) {
 			closeSortMenu();
 			if (settingsModal && settingsModal.isOpen())
 				(settingsModal.handleEscape ? settingsModal.handleEscape() : settingsModal.close());
-			else if (updateModal && updateModal.isOpen())
-				updateModal.close();
 			else if (connModal && connModal.isOpen())
 				(connModal.handleEscape ? connModal.handleEscape() : connModal.close());
 			else if (deviceDrawer && deviceDrawer.isOpen())
@@ -937,40 +945,12 @@ function mount(root, api) {
 		window.removeEventListener('maofan-open-settings', onOpenSettingsEvent);
 		if (settingsModal)
 			settingsModal.close();
-		if (updateModal)
-			updateModal.close();
 		if (connModal && connModal.destroy)
 			connModal.destroy();
 		else if (connModal)
 			connModal.close();
 		if (deviceDrawer)
 			deviceDrawer.close();
-	}
-
-	function normalizeUpdatePayload(raw) {
-		if (!raw || typeof raw !== 'object')
-			return null;
-		var ver = String(raw.version || raw.tag_name || '').trim().replace(/^v/i, '');
-		if (!ver)
-			return null;
-		var notes = [];
-		if (Array.isArray(raw.notes)) {
-			notes = raw.notes.filter(Boolean).map(String);
-		} else if (typeof raw.body === 'string' && raw.body.trim()) {
-			notes = raw.body.split(/\r?\n/).map(function(line) {
-				return line.replace(/^\s*[-*•]\s*/, '').trim();
-			}).filter(Boolean).slice(0, 8);
-		}
-		var date = String(raw.date || (raw.published_at ? String(raw.published_at).slice(0, 10) : '') || '').trim();
-		var releaseUrl = String(raw.release_url || raw.html_url || '').trim();
-		var installCmd = String(raw.install_cmd || '').trim();
-		return {
-			version: ver,
-			date: date,
-			notes: notes,
-			release_url: /^https?:\/\//i.test(releaseUrl) ? releaseUrl : '',
-			install_cmd: installCmd
-		};
 	}
 
 	function copyText(text) {
@@ -1013,327 +993,25 @@ function mount(root, api) {
 		return Promise.resolve(fallbackCopy());
 	}
 
-	function selectElementText(node) {
-		try {
-			var range = document.createRange();
-			range.selectNodeContents(node);
-			var sel = window.getSelection();
-			if (sel) {
-				sel.removeAllRanges();
-				sel.addRange(range);
-			}
-		} catch (e) {}
-	}
-
-	function createUpdateModal() {
-		var openState = false;
-		var currentInfo = null;
-		var upgrading = false;
-		var pollTimer = null;
-		var reloadTimer = null;
-		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
-		backdrop.style.display = 'none';
-
-		var modal = el('div', 'mf-modal mf-update-modal');
-		modal.setAttribute('role', 'dialog');
-		modal.setAttribute('aria-modal', 'true');
-		modal.setAttribute('aria-label', '发现新版本');
-
-		var titleEl = el('h3', '', '发现新版本');
-		var closeBtn = el('button', 'mf-icon-btn');
-		closeBtn.type = 'button';
-		closeBtn.setAttribute('aria-label', '关闭');
-		closeBtn.appendChild(icon('close', 'mf-ico'));
-		var head = add(el('div', 'mf-modal-head'), [
-			add(el('div', 'mf-modal-title-wrap'), [titleEl]),
-			closeBtn
-		]);
-
-		var verBadge = el('span', 'mf-badge-sm ok', '');
-		var dateEl = el('span', 'mf-note', '');
-		var notesList = el('ul', 'mf-upd-notes');
-
-		// Web online upgrade controls & live progress panel
-		var mirrorCheck = document.createElement('input');
-		mirrorCheck.type = 'checkbox';
-		mirrorCheck.className = 'mf-set-checkbox';
-		mirrorCheck.checked = true;
-		var mirrorRow = add(el('label', 'mf-set-check-row mf-upg-mirror'), [
-			mirrorCheck,
-			el('span', '', '使用国内加速镜像（ghfast.top，失败自动切换直连）')
-		]);
-
-		var upgStageEl = el('span', 'mf-upg-stage', '');
-		var upgPctEl = el('strong', 'mf-upg-pct', '0%');
-		var upgFillEl = el('div', 'mf-bar-fill mf-bar-down');
-		var upgLogEl = el('pre', 'mf-upg-log', '');
-		var upgBox = add(el('div', 'mf-upg-box'), [
-			add(el('div', 'mf-upg-head'), [upgStageEl, upgPctEl]),
-			add(el('div', 'mf-bar-track mf-upg-bar'), [upgFillEl]),
-			upgLogEl
-		]);
-		upgBox.style.display = 'none';
-
-		var cmdLabel = el('div', 'mf-upg-cmd-label', '或通过 SSH 手动升级：');
-		var cmdBox = el('div', 'mf-upd-cmd-box');
-		var cmdCode = el('code', 'mf-upd-cmd-code', '');
-		var copyCmdBtn = el('button', 'mf-btn mf-btn-xs', '复制');
-		copyCmdBtn.type = 'button';
-		add(cmdBox, [cmdCode, copyCmdBtn]);
-		var cmdWrap = add(el('div', 'mf-upg-cmd-wrap'), [cmdLabel, cmdBox]);
-		cmdWrap.style.display = 'none';
-
-		var body = add(el('div', 'mf-upd-body'), [
-			add(el('div', 'mf-upd-meta'), [verBadge, dateEl]),
-			notesList,
-			mirrorRow,
-			upgBox,
-			cmdWrap
-		]);
-
-		var ignoreBtn = el('button', 'mf-btn mf-btn-sm', '忽略此版本');
-		ignoreBtn.type = 'button';
-		var goLink = el('a', 'mf-btn mf-btn-sm mf-upd-go', '发布页 ↗');
-		goLink.target = '_blank';
-		goLink.rel = 'noreferrer';
-		var upgBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '立即在线升级');
-		upgBtn.type = 'button';
-		var foot = add(el('div', 'mf-upd-foot mf-upg-foot'), [
-			add(el('div', 'mf-upg-foot-left'), [ignoreBtn, goLink]),
-			upgBtn
-		]);
-
-		add(modal, [head, body, foot]);
-		backdrop.appendChild(modal);
-		root.appendChild(backdrop);
-
-		function stopPolling() {
-			clearTimeout(pollTimer);
-			pollTimer = null;
-		}
-
-		function setUpgradingUI(active) {
-			upgrading = !!active;
-			mirrorCheck.disabled = upgrading;
-			ignoreBtn.disabled = upgrading;
-			upgBtn.disabled = upgrading;
-		}
-
-		function renderUpgradeState(st) {
-			if (!st || st.state === 'idle')
-				return;
-			upgBox.style.display = '';
-			var pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
-			setText(upgStageEl, st.message || (st.state === 'running' ? '正在执行在线升级…' : ''));
-			setText(upgPctEl, pct + '%');
-			upgFillEl.style.width = pct + '%';
-			if (st.log) {
-				upgLogEl.textContent = st.log;
-				upgLogEl.style.display = '';
-				upgLogEl.scrollTop = upgLogEl.scrollHeight;
-			} else {
-				upgLogEl.style.display = 'none';
-			}
-
-			if (st.state === 'running') {
-				setUpgradingUI(true);
-				upgBox.className = 'mf-upg-box is-running';
-				upgFillEl.className = 'mf-bar-fill mf-bar-down';
-				setText(upgBtn, '升级中…');
-				clearTimeout(pollTimer);
-				pollTimer = setTimeout(pollUpgradeStatus, 1000);
-			} else if (st.state === 'done') {
-				stopPolling();
-				setUpgradingUI(false);
-				upgBox.className = 'mf-upg-box is-done';
-				upgFillEl.className = 'mf-bar-fill mf-bar-ok';
-				upgFillEl.style.width = '100%';
-				setText(upgPctEl, '100%');
-				setText(upgBtn, '立即刷新页面');
-				upgBtn.onclick = function() {
-					clearTimeout(reloadTimer);
-					window.location.reload();
-				};
-				try {
-					localStorage.removeItem('maofan-update-cache');
-					localStorage.removeItem('maofan-update-dismissed');
-				} catch (e) {}
-				clearTimeout(reloadTimer);
-				reloadTimer = setTimeout(function() {
-					window.location.reload();
-				}, 3200);
-			} else if (st.state === 'error') {
-				stopPolling();
-				setUpgradingUI(false);
-				upgBox.className = 'mf-upg-box is-err';
-				upgFillEl.className = 'mf-bar-fill mf-bar-danger';
-				setText(upgBtn, '重试在线升级');
-				upgBtn.onclick = startOnlineUpgrade;
-			}
-		}
-
-		async function pollUpgradeStatus() {
-			if (!openState || !api.upgradeStatus)
-				return;
-			try {
-				var st = await api.upgradeStatus();
-				if (!openState)
-					return;
-				if (st && st.ok !== false)
-					renderUpgradeState(st);
-			} catch (e) {
-				if (upgrading && openState) {
-					// During rpcd reload right at completion, keep polling gently
-					clearTimeout(pollTimer);
-					pollTimer = setTimeout(pollUpgradeStatus, 1500);
-				}
-			}
-		}
-
-		async function startOnlineUpgrade() {
-			if (upgrading || !api.upgradeStart)
-				return;
-			clearTimeout(reloadTimer);
-			setUpgradingUI(true);
-			upgBox.style.display = '';
-			upgBox.className = 'mf-upg-box is-running';
-			upgFillEl.className = 'mf-bar-fill mf-bar-down';
-			upgFillEl.style.width = '8%';
-			setText(upgPctEl, '8%');
-			setText(upgStageEl, '正在启动后台升级任务…');
-			upgLogEl.textContent = '';
-			upgLogEl.style.display = 'none';
-			setText(upgBtn, '升级中…');
-			try {
-				var res = await api.upgradeStart({
-					use_mirror: !!mirrorCheck.checked,
-					target: (currentInfo && currentInfo.version) ? currentInfo.version : ''
-				});
-				if (!res || res.ok === false)
-					throw Error((res && res.error) || '无法启动在线升级');
-				clearTimeout(pollTimer);
-				pollTimer = setTimeout(pollUpgradeStatus, 700);
-			} catch (e) {
-				renderUpgradeState({
-					state: 'error',
-					percent: 0,
-					message: '启动失败：' + (e.message || e),
-					log: ''
-				});
-			}
-		}
-
-		upgBtn.onclick = startOnlineUpgrade;
-
-		function close() {
-			if (!openState)
-				return;
-			openState = false;
-			stopPolling();
-			backdrop.classList.remove('is-open');
-			setTimeout(function() {
-				if (!openState)
-					backdrop.style.display = 'none';
-			}, 180);
-		}
-
-		closeBtn.onclick = close;
-		backdrop.onclick = function(ev) {
-			if (ev.target === backdrop && !upgrading)
-				close();
-		};
-
-		copyCmdBtn.onclick = function() {
-			var txt = cmdCode.textContent || '';
-			if (!txt)
-				return;
-			copyText(txt).then(function(ok) {
-				if (ok) {
-					setText(copyCmdBtn, '已复制 ✓');
-				} else {
-					selectElementText(cmdCode);
-					setText(copyCmdBtn, '请手动复制');
-				}
-				setTimeout(function() { setText(copyCmdBtn, '复制'); }, 1800);
-			});
-		};
-
-		ignoreBtn.onclick = function() {
-			if (latestUpdateInfo && latestUpdateInfo.version) {
-				try { localStorage.setItem('maofan-update-dismissed', latestUpdateInfo.version); } catch (e) {}
-			}
-			if (ui && ui.updatePill)
-				ui.updatePill.style.display = 'none';
-			close();
-		};
-
-		return {
-			open: function(info) {
-				if (!info)
-					return;
-				currentInfo = info;
-				var canOnline = !!(api.upgradeStart && api.upgradeStatus);
-				mirrorRow.style.display = canOnline ? '' : 'none';
-				upgBtn.style.display = canOnline ? '' : 'none';
-				if (!upgrading) {
-					upgBox.style.display = 'none';
-					setText(upgBtn, '立即在线升级');
-					upgBtn.onclick = startOnlineUpgrade;
-				}
-				setText(verBadge, 'v' + VERSION + ' → v' + info.version);
-				setText(dateEl, info.date ? ('发布于 ' + info.date) : '');
-				var lis = (info.notes && info.notes.length ? info.notes : ['包含界面优化与问题修复，建议升级到最新版本。']).map(function(item) {
-					return el('li', '', item);
-				});
-				notesList.replaceChildren.apply(notesList, lis);
-				if (info.install_cmd) {
-					setText(cmdCode, info.install_cmd);
-					cmdWrap.style.display = '';
-				} else {
-					cmdWrap.style.display = 'none';
-				}
-				if (info.release_url) {
-					goLink.href = info.release_url;
-					goLink.style.display = '';
-				} else {
-					goLink.style.display = 'none';
-				}
-				openState = true;
-				backdrop.style.display = 'flex';
-				requestAnimationFrame(function() {
-					backdrop.classList.add('is-open');
-				});
-				if (canOnline) {
-					api.upgradeStatus().then(function(st) {
-						if (openState && st && st.state === 'running')
-							renderUpgradeState(st);
-					}).catch(function() {});
-				}
-			},
-			close: close,
-			isOpen: function() { return openState; }
-		};
-	}
-
 	function createSettingsModal() {
 		var openState = false;
 		var saving = false;
 		var importing = false;
 		var backdrop = el('div', 'mf-overlay-backdrop mf-modal-backdrop');
 		backdrop.style.display = 'none';
-		var modal = el('div', 'mf-modal mf-update-modal mf-set-modal');
+		var modal = el('div', 'mf-modal mf-settings-dialog mf-set-modal');
 		modal.setAttribute('role', 'dialog');
 		modal.setAttribute('aria-modal', 'true');
-		modal.setAttribute('aria-label', 'MaoFan 主题与仪表盘设置');
+		modal.setAttribute('aria-label', _('MaoFan theme and dashboard', 'maofan'));
 
 		var closeBtn = el('button', 'mf-icon-btn');
 		closeBtn.type = 'button';
-		closeBtn.setAttribute('aria-label', '关闭');
+		closeBtn.setAttribute('aria-label', _('Close', 'maofan'));
 		closeBtn.appendChild(icon('close', 'mf-ico'));
 		var head = add(el('div', 'mf-modal-head'), [
 			add(el('div', 'mf-modal-title-wrap'), [
 				icon('settings', 'mf-ico'),
-				el('h3', '', 'MaoFan 主题与仪表盘设置')
+				el('h3', '', _('MaoFan theme and dashboard', 'maofan'))
 			]),
 			closeBtn
 		]);
@@ -1341,9 +1019,9 @@ function mount(root, api) {
 		var wanSelect = el('select', 'mf-set-input');
 		var wanCustomInput = el('input', 'mf-set-input mf-set-sub-input');
 		wanCustomInput.type = 'text';
-		wanCustomInput.placeholder = '例如：wan1,wan2 或 eth0 对应接口名';
+		wanCustomInput.placeholder = _('e.g. wan1,wan2 or the interface associated with eth0', 'maofan');
 		wanCustomInput.style.display = 'none';
-		var wanHint = el('p', 'mf-set-hint', '自动识别单/多 WAN，旁路由自动回退到 LAN，也可手动指定接口。');
+		var wanHint = el('p', 'mf-set-hint', _('Detect WAN interfaces automatically, fall back to a LAN uplink or specify the interfaces below.', 'maofan'));
 
 		wanSelect.onchange = function() {
 			wanCustomInput.style.display = wanSelect.value === '__custom__' ? '' : 'none';
@@ -1351,8 +1029,8 @@ function mount(root, api) {
 
 		var navSelect = el('select', 'mf-set-input');
 		[
-			['side', '左侧边栏（默认，支持 68px 折叠图标栏）'],
-			['top', '顶部导航栏（桌面端横排菜单，正文全宽展示）']
+			['side', _('Sidebar (default, collapsible)', 'maofan')],
+			['top', _('Top navigation (full page width on desktop)', 'maofan')]
 		].forEach(function(opt) {
 			var o = document.createElement('option');
 			o.value = opt[0];
@@ -1362,8 +1040,8 @@ function mount(root, api) {
 
 		var tempSelect = el('select', 'mf-set-input');
 		[
-			['grid', '双列并排（默认，紧凑单行）'],
-			['stack', '纵向对齐（与 CPU / 内存 / 存储等宽对齐）']
+			['grid', _('Two columns (default)', 'maofan')],
+			['stack', _('Stacked (aligned with CPU, memory and storage)', 'maofan')]
 		].forEach(function(opt) {
 			var o = document.createElement('option');
 			o.value = opt[0];
@@ -1374,13 +1052,12 @@ function mount(root, api) {
 		var brandInput = el('input', 'mf-set-input');
 		brandInput.type = 'text';
 		brandInput.maxLength = 48;
-		brandInput.placeholder = '留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）';
+		brandInput.placeholder = _('Leave empty to use the firmware name', 'maofan');
 
 		var wpSelect = el('select', 'mf-set-input');
 		[
-			['bing', '必应每日 4K 风景（默认）'],
-			['local', '本地目录轮播（/www/luci-static/maofan/background/）'],
-			['gradient', '内置纯流体渐变（零网络请求）']
+			['local', _('Local images (/www/luci-static/maofan/background/)', 'maofan')],
+			['gradient', _('Built-in gradient (offline)', 'maofan')]
 		].forEach(function(opt) {
 			var o = document.createElement('option');
 			o.value = opt[0];
@@ -1388,17 +1065,9 @@ function mount(root, api) {
 			wpSelect.appendChild(o);
 		});
 
-		var updCheck = document.createElement('input');
-		updCheck.type = 'checkbox';
-		updCheck.className = 'mf-set-checkbox';
-		var updLabel = add(el('label', 'mf-set-check-row'), [
-			updCheck,
-			el('span', '', '开启静默版本更新提醒（每 24 小时检查一次）')
-		]);
-
-		var exportBtn = el('button', 'mf-set-link-btn', '下载备份');
+		var exportBtn = el('button', 'mf-set-link-btn', _('Download backup', 'maofan'));
 		exportBtn.type = 'button';
-		var importBtn = el('button', 'mf-set-link-btn', '从备份恢复');
+		var importBtn = el('button', 'mf-set-link-btn', _('Restore from backup', 'maofan'));
 		importBtn.type = 'button';
 		var importInput = document.createElement('input');
 		importInput.type = 'file';
@@ -1407,13 +1076,13 @@ function mount(root, api) {
 
 		var backupInfoBtn = el('button', 'mf-set-help-btn');
 		backupInfoBtn.type = 'button';
-		backupInfoBtn.setAttribute('aria-label', '查看配置备份说明');
+		backupInfoBtn.setAttribute('aria-label', _('About backups', 'maofan'));
 		backupInfoBtn.setAttribute('aria-expanded', 'false');
 		backupInfoBtn.setAttribute('aria-controls', 'mf-set-backup-pop');
-		backupInfoBtn.title = '查看备份说明';
+		backupInfoBtn.title = _('Backup help', 'maofan');
 		backupInfoBtn.appendChild(icon('exclaim', 'mf-set-help-ico'));
 
-		var backupPop = el('div', 'mf-set-help-pop', '备份自定义设备名称、图标、接入方式，以及已保存的主题和仪表盘设置。重装或换路由器后，可用此 JSON 文件恢复。');
+		var backupPop = el('div', 'mf-set-help-pop', _('Use this JSON file to restore custom device names, icons, access types, theme and dashboard settings.', 'maofan'));
 		backupPop.id = 'mf-set-backup-pop';
 		backupPop.setAttribute('role', 'note');
 		backupPop.hidden = true;
@@ -1439,7 +1108,7 @@ function mount(root, api) {
 
 		var backupRow = add(el('div', 'mf-set-backup-row'), [
 			add(el('span', 'mf-set-backup-title'), [
-				el('span', 'mf-set-label', '配置备份与恢复'),
+				el('span', 'mf-set-label', _('Backup and restore', 'maofan')),
 				backupInfoBtn
 			]),
 			exportBtn,
@@ -1455,14 +1124,14 @@ function mount(root, api) {
 
 		exportBtn.onclick = async function() {
 			if (!api.configExport) {
-				setMsg('当前后端暂不支持导出', true);
+				setMsg(_('Export is unavailable', 'maofan'), true);
 				return;
 			}
 			exportBtn.disabled = true;
 			try {
 				var res = await api.configExport();
 				if (!res || !res.ok)
-					throw Error((res && res.error) || '导出失败');
+					throw Error((res && res.error && _(res.error, 'maofan')) || _('Export failed', 'maofan'));
 				var payload = {
 					schema: res.schema || 'maofan-backup-v1',
 					exported_at: res.exported_at || Math.floor(Date.now() / 1000),
@@ -1480,9 +1149,9 @@ function mount(root, api) {
 				a.click();
 				document.body.removeChild(a);
 				setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-				setMsg('已导出主题配置与 ' + payload.devices.length + ' 条自定义设备记录', false);
+				setMsg((_('Exported settings and', 'maofan') + ' ') + payload.devices.length + (' ' + _('custom device records', 'maofan')), false);
 			} catch (e) {
-				setMsg('导出失败：' + (e.message || e), true);
+				setMsg((_('Export failed:', 'maofan') + ' ') + (e.message || e), true);
 			} finally {
 				exportBtn.disabled = false;
 			}
@@ -1499,11 +1168,11 @@ function mount(root, api) {
 			if (!file || saving || importing)
 				return;
 			if (file.size > 65536) {
-				setMsg('备份文件过大（上限 64 KB）', true);
+				setMsg(_('File too large (64 KB maximum)', 'maofan'), true);
 				return;
 			}
 			if (!api.configImport) {
-				setMsg('当前后端暂不支持导入', true);
+				setMsg(_('Import is unavailable', 'maofan'), true);
 				return;
 			}
 			importing = true;
@@ -1515,14 +1184,14 @@ function mount(root, api) {
 				var parsed = JSON.parse(await file.text());
 				if (!parsed || (!Array.isArray(parsed.devices) &&
 					(!parsed.settings || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))))
-					throw Error('JSON 缺少 devices 或 settings 字段');
+					throw Error(_('Missing devices or settings in the JSON file', 'maofan'));
 				var res = await api.configImport(JSON.stringify(parsed));
 				if (!res || !res.ok)
-					throw Error((res && res.error) || '导入失败');
+					throw Error((res && res.error && _(res.error, 'maofan')) || _('Import failed', 'maofan'));
 				settingsEpoch++;
 				needHistory = true;
 				schedule(120);
-				var note = '导入成功：已恢复 ' + (res.imported_devices || 0) + ' 条自定义设备记录';
+				var note = (_('Restored', 'maofan') + ' ') + (res.imported_devices || 0) + (' ' + _('custom device records', 'maofan'));
 				if (res.updated_settings) {
 					canSave = false;
 					var st = res.settings;
@@ -1532,18 +1201,18 @@ function mount(root, api) {
 							st = exported && exported.ok && exported.settings;
 						} catch (e) {}
 					}
-					note += '及主题配置';
+					note += (' ' + _('and theme settings', 'maofan'));
 					if (st) {
 						applySettings(st);
 						populateForm(Object.assign({}, latest && latest.settings, st));
 						canSave = true;
 					} else {
-						note += '。请重新打开设置查看已恢复的值';
+						note += _('. Reopen settings to see the restored values.', 'maofan');
 					}
 				}
 				setMsg(note, false);
 			} catch (e) {
-				setMsg('导入失败：' + (e.message || e), true);
+				setMsg((_('Import failed:', 'maofan') + ' ') + (e.message || e), true);
 			} finally {
 				importing = false;
 				importBtn.disabled = false;
@@ -1558,13 +1227,12 @@ function mount(root, api) {
 			return f;
 		}
 
-		var body = add(el('div', 'mf-upd-body mf-set-body'), [
-			makeField('监控上联接口', [wanSelect, wanCustomInput, wanHint]),
-			makeField('导航栏位置', [navSelect]),
-			makeField('温度显示方式', [tempSelect]),
-			makeField('自定义品牌标题', [brandInput]),
-			makeField('登录页壁纸模式', [wpSelect]),
-			updLabel,
+		var body = add(el('div', 'mf-settings-body mf-set-body'), [
+			makeField(_('Monitored uplink', 'maofan'), [wanSelect, wanCustomInput, wanHint]),
+			makeField(_('Navigation', 'maofan'), [navSelect]),
+			makeField(_('Temperature layout', 'maofan'), [tempSelect]),
+			makeField(_('Brand name', 'maofan'), [brandInput]),
+			makeField(_('Login background', 'maofan'), [wpSelect]),
 			backupRow,
 			msgEl
 		]);
@@ -1576,76 +1244,25 @@ function mount(root, api) {
 			d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z'
 		}));
 		var ghLink = el('a', 'mf-set-link mf-set-gh');
-		ghLink.href = 'https://github.com/huladabang/luci-theme-maofan';
+		ghLink.href = 'https://github.com/DictXiong/luci-theme-maofan';
 		ghLink.target = '_blank';
 		ghLink.rel = 'noreferrer';
-		ghLink.title = '查看 MaoFan 主题 GitHub 项目主页';
-		ghLink.setAttribute('aria-label', 'GitHub 项目主页');
+		ghLink.title = _('MaoFan on GitHub', 'maofan');
+		ghLink.setAttribute('aria-label', _('GitHub project', 'maofan'));
 		ghLink.appendChild(ghSvg);
 
-		var heartSvg = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', class: 'mf-heart-ico' });
-		heartSvg.appendChild(svgNode('path', {
-			fill: 'none',
-			stroke: 'currentColor',
-			'stroke-width': '1.5',
-			'stroke-linecap': 'round',
-			'stroke-linejoin': 'round',
-			d: 'M8 13.7S2 9.8 2 5.4A3.2 3.2 0 0 1 8 3.6a3.2 3.2 0 0 1 6 1.8c0 4.4-6 8.3-6 8.3z'
-		}));
-		var sponsorLink = el('a', 'mf-set-link mf-set-sponsor');
-		sponsorLink.href = 'https://mao.fan/fadian';
-		sponsorLink.target = '_blank';
-		sponsorLink.rel = 'noreferrer';
-		sponsorLink.title = '为爱发电 · 请作者喝杯咖啡';
-		sponsorLink.setAttribute('aria-label', '赞赏支持');
-		sponsorLink.appendChild(heartSvg);
-
-		var checkUpdBtn = el('button', 'mf-set-link-btn', '检查更新');
-		checkUpdBtn.type = 'button';
 		var footMeta = add(el('div', 'mf-set-foot-meta'), [
-			add(el('span', 'mf-set-ver-group'), [ghLink, verMeta]),
-			el('span', 'mf-set-sep', '·'),
-			checkUpdBtn,
-			el('span', 'mf-set-sep', '·'),
-			sponsorLink
+			add(el('span', 'mf-set-ver-group'), [ghLink, verMeta])
 		]);
 
-		var cancelBtn = el('button', 'mf-btn mf-btn-sm', '取消');
+		var cancelBtn = el('button', 'mf-btn mf-btn-sm', _('Cancel', 'maofan'));
 		cancelBtn.type = 'button';
-		var saveBtn = el('button', 'mf-btn mf-btn-sm mf-primary', '保存并应用');
+		var saveBtn = el('button', 'mf-btn mf-btn-sm mf-primary', _('Save & Apply', 'maofan'));
 		saveBtn.type = 'button';
-		var foot = add(el('div', 'mf-upd-foot mf-set-foot'), [
+		var foot = add(el('div', 'mf-settings-footer mf-set-foot'), [
 			footMeta,
 			add(el('div', 'mf-set-foot-actions'), [cancelBtn, saveBtn])
 		]);
-
-		checkUpdBtn.onclick = async function() {
-			if (checkUpdBtn.disabled)
-				return;
-			checkUpdBtn.disabled = true;
-			setText(checkUpdBtn, '检查中…');
-			setMsg('', false);
-			try {
-				var updUrl = (latest && latest.update && latest.update.url) || 'https://mao.fan/openwrt/theme/latest.json';
-				var info = await fetchUpdateInfo(updUrl);
-				if (!info)
-					throw Error('未能解析版本信息');
-				if (core.compareVersion(info.version, VERSION) > 0) {
-					try { localStorage.removeItem('maofan-update-dismissed'); } catch (e) {}
-					applyUpdateInfo(info);
-					close();
-					if (updateModal)
-						updateModal.open(info);
-				} else {
-					setMsg('当前已是最新版本 v' + VERSION, false);
-				}
-			} catch (e) {
-				setMsg('检查更新失败，请确认外网连接后重试', true);
-			} finally {
-				checkUpdBtn.disabled = false;
-				setText(checkUpdBtn, '检查更新');
-			}
-		};
 
 		add(modal, [head, body, foot]);
 		backdrop.appendChild(modal);
@@ -1675,18 +1292,18 @@ function mount(root, api) {
 				o.textContent = label;
 				wanSelect.appendChild(o);
 			}
-			addOpt('auto', '自动识别（推荐：支持单/多 WAN 与旁路由）');
+			addOpt('auto', _('Automatic (one or more WANs, or LAN uplink)', 'maofan'));
 			(ifaces || []).forEach(function(it) {
 				if (!it || !it.name)
 					return;
 				var meta = [];
 				if (it.proto) meta.push(formatWanProto(it.proto));
-				meta.push(it.up ? '在线' : '未连接');
-				var suffix = it.name === 'lan' ? '（旁路由模式 · ' + meta.join(' / ') + '）' : ('（' + meta.join(' / ') + '）');
+				meta.push(it.up ? _('Online', 'maofan') : _('Disconnected', 'maofan'));
+				var suffix = it.name === 'lan' ? (' ' + _('(LAN uplink ·', 'maofan') + ' ') + meta.join(' / ') + ')' : ('（' + meta.join(' / ') + ')');
 				addOpt(it.name, it.name + ' ' + suffix);
 			});
-			addOpt('lan', 'lan（强制旁路由模式）');
-			addOpt('__custom__', '自定义多接口列表（如 wan1,wan2）…');
+			addOpt('lan', _('lan (force LAN uplink)', 'maofan'));
+			addOpt('__custom__', _('Custom list (e.g. wan1,wan2)…', 'maofan'));
 
 			var val = String(curWan || 'auto').trim() || 'auto';
 			if (known[val] && val !== '__custom__') {
@@ -1715,9 +1332,8 @@ function mount(root, api) {
 			navSelect.value = st.nav_layout === 'top' ? 'top' : 'side';
 			tempSelect.value = st.temp_layout === 'stack' ? 'stack' : 'grid';
 			brandInput.value = st.brand_title || '';
-			var wm = st.wallpaper_mode || 'bing';
-			wpSelect.value = (wm === 'local' || wm === 'gradient') ? wm : 'bing';
-			updCheck.checked = st.update_check !== false;
+			var wm = st.wallpaper_mode || 'gradient';
+			wpSelect.value = wm === 'local' ? 'local' : 'gradient';
 		}
 
 		function applySettings(st) {
@@ -1758,7 +1374,7 @@ function mount(root, api) {
 				wanVal = 'auto';
 			saving = true;
 			saveBtn.disabled = true;
-			setText(saveBtn, '保存中…');
+			setText(saveBtn, _('Saving…', 'maofan'));
 			setMsg('', false);
 			try {
 				var res = await api.settingsSave({
@@ -1766,13 +1382,12 @@ function mount(root, api) {
 					nav_layout: navSelect.value === 'top' ? 'top' : 'side',
 					temp_layout: tempSelect.value === 'stack' ? 'stack' : 'grid',
 					brand_title: String(brandInput.value || '').trim(),
-					wallpaper_mode: wpSelect.value || 'bing',
-					update_check: !!updCheck.checked
+					wallpaper_mode: wpSelect.value || 'gradient'
 				});
 				if (!res || res.ok === false)
-					throw Error((res && res.error) || '保存失败');
+					throw Error((res && res.error && _(res.error, 'maofan')) || _('Save failed', 'maofan'));
 				settingsEpoch++;
-				setMsg('已保存并生效' + (res.restarted ? '，正在重新采集上联数据…' : ''), false);
+				setMsg(_('Settings applied', 'maofan') + (res.restarted ? _('. Collecting uplink statistics…', 'maofan') : ''), false);
 				if (res.settings)
 					applySettings(res.settings);
 				selectedWanName = null;
@@ -1781,11 +1396,11 @@ function mount(root, api) {
 				schedule(300);
 				setTimeout(close, 700);
 			} catch (e) {
-				setMsg('保存失败：' + (e.message || e), true);
+				setMsg((_('Save failed:', 'maofan') + ' ') + (e.message || e), true);
 			} finally {
 				saving = false;
 				saveBtn.disabled = false;
-				setText(saveBtn, '保存并应用');
+				setText(saveBtn, _('Save & Apply', 'maofan'));
 			}
 		};
 
@@ -1813,97 +1428,16 @@ function mount(root, api) {
 		};
 	}
 
-	function applyUpdateInfo(info) {
-		if (!info || !ui || !ui.updatePill)
-			return;
-		if (core.compareVersion(info.version, VERSION) <= 0) {
-			ui.updatePill.style.display = 'none';
-			return;
-		}
-		var dismissed = '';
-		try { dismissed = localStorage.getItem('maofan-update-dismissed') || ''; } catch (e) {}
-		if (dismissed === info.version) {
-			ui.updatePill.style.display = 'none';
-			return;
-		}
-		latestUpdateInfo = info;
-		setText(ui.updatePill, '新版本 v' + info.version + ' ↑');
-		ui.updatePill.style.display = '';
-	}
-
-	function fetchUpdateInfo(url) {
-		if (typeof fetch !== 'function' || !/^https?:\/\//i.test(String(url || '').trim()))
-			return Promise.reject(Error('无法请求更新源'));
-		var cleanUrl = String(url).trim();
-		var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-		var tId = ctrl ? setTimeout(function() { ctrl.abort(); }, 4500) : null;
-		return fetch(cleanUrl, {
-			method: 'GET',
-			cache: 'no-store',
-			signal: ctrl ? ctrl.signal : undefined
-		}).then(function(resp) {
-			if (!resp.ok)
-				throw Error('HTTP ' + resp.status);
-			return resp.json();
-		}).then(function(data) {
-			var info = normalizeUpdatePayload(data);
-			try {
-				localStorage.setItem('maofan-update-cache', JSON.stringify({
-					url: cleanUrl,
-					ts: Date.now(),
-					info: info
-				}));
-			} catch (e) {}
-			return info;
-		}).finally(function() {
-			if (tId)
-				clearTimeout(tId);
-		});
-	}
-
-	function maybeCheckUpdate(cfgObj) {
-		if (updateChecked || !cfgObj || cfgObj.enabled === false || !cfgObj.url)
-			return;
-		updateChecked = true;
-		var url = String(cfgObj.url).trim();
-		if (!/^https?:\/\//i.test(url))
-			return;
-
-		var nowMs = Date.now();
-		try {
-			var cachedRaw = localStorage.getItem('maofan-update-cache');
-			if (cachedRaw) {
-				var cached = JSON.parse(cachedRaw);
-				if (cached && cached.url === url && (nowMs - (cached.ts || 0)) < 86400000) {
-					if (cached.info)
-						applyUpdateInfo(cached.info);
-					return;
-				}
-			}
-		} catch (e) {}
-
-		if (typeof fetch !== 'function')
-			return;
-
-		setTimeout(function() {
-			if (stopped)
-				return;
-			fetchUpdateInfo(url).then(function(info) {
-				if (info && !stopped)
-					applyUpdateInfo(info);
-			}).catch(function() {
-				// Quietly ignore offline / 404 / timeout without disturbing the user
-			});
-		}, 1500);
-	}
-
 	async function triggerNat() {
 		try {
+			var target = latest && latest.stun;
+			if (!target || !window.confirm(_('Test active uplinks using STUN server %s?', 'maofan').format(target.host + ':' + target.port)))
+				return;
 			await api.nat();
 			errorText = '';
 			schedule(300);
 		} catch (e) {
-			errorText = '无法开始检测：' + (e.message || e);
+			errorText = (_('Could not start test:', 'maofan') + ' ') + (e.message || e);
 			if (latest)
 				updateView(latest);
 		}
@@ -1915,22 +1449,19 @@ function mount(root, api) {
 
 		root.replaceChildren();
 
-		// Top bar: Model + optional Update Pill + Reboot
+		// Top bar: Model + Reboot
 		var modelEl = el('strong', 'mf-model', 'OpenWrt');
-		var updatePill = el('button', 'mf-update-pill', '');
-		updatePill.type = 'button';
-		updatePill.style.display = 'none';
-		updatePill.title = '查看新版本更新说明';
-		updatePill.onclick = function() {
-			if (latestUpdateInfo && updateModal)
-				updateModal.open(latestUpdateInfo);
-		};
-		var topLeft = add(el('div', 'mf-top-left'), [modelEl, updatePill]);
-		var rebootBtn = button('重启路由器', async function() {
+		var topLeft = add(el('div', 'mf-top-left'), [modelEl]);
+		if (api.urls.wisp) {
+			var uplinkLink = el('a', 'mf-card-link', _('Wireless uplink ›', 'maofan'));
+			uplinkLink.href = api.urls.wisp;
+			topLeft.appendChild(uplinkLink);
+		}
+		var rebootBtn = button(_('Reboot', 'maofan'), async function() {
 			try {
 				await api.reboot();
 			} catch (e) {
-				errorText = '重启失败：' + (e.message || e);
+				errorText = (_('Reboot failed:', 'maofan') + ' ') + (e.message || e);
 				if (latest)
 					updateView(latest);
 			}
@@ -1939,9 +1470,9 @@ function mount(root, api) {
 
 		// Status banner
 		var statusDot = el('span', 'mf-pulse-dot');
-		var statusWanText = el('strong', '', '网络检测中');
-		var statusDevText = el('span', '', '0 台已发现设备');
-		var statusUptimeText = el('span', '', '已运行 —');
+		var statusWanText = el('strong', '', _('Checking connection', 'maofan'));
+		var statusDevText = el('span', '', _('No devices found', 'maofan'));
+		var statusUptimeText = el('span', '', _('Uptime —', 'maofan'));
 		var statusEl = add(el('div', 'mf-status'), [
 			add(el('span', 'mf-status-item'), [statusDot, statusWanText]),
 			el('span', 'mf-status-sep', ''),
@@ -1968,18 +1499,18 @@ function mount(root, api) {
 			return { card: c, numEl: numEl, unitEl: unitEl, noteEl: noteEl };
 		}
 
-		var downCard = makeRateCard('下载速率', 'down', 'mf-down', 'WAN 实际接收速率');
-		var upCard = makeRateCard('上传速率', 'up', 'mf-up', 'WAN 实际发送速率');
+		var downCard = makeRateCard(_('Download rate', 'maofan'), 'down', 'mf-down', _('WAN receive rate', 'maofan'));
+		var upCard = makeRateCard(_('Upload rate', 'maofan'), 'up', 'mf-up', _('WAN transmit rate', 'maofan'));
 
 		// Connections KPI card (clickable to open live connections monitor)
 		var connCard = el('section', 'mf-card mf-kpi mf-kpi-clickable');
 		connCard.setAttribute('role', 'button');
 		connCard.setAttribute('tabindex', '0');
-		connCard.title = '点击查看实时连接明细';
+		connCard.title = _('View live connections', 'maofan');
 		var connHead = add(el('div', 'mf-kpi-head'), [
 			icon('link', 'mf-kpi-ico'),
-			el('span', 'mf-kpi-title', '连接数'),
-			el('span', 'mf-kpi-link', '查看明细 ›')
+			el('span', 'mf-kpi-title', _('Connections', 'maofan')),
+			el('span', 'mf-kpi-link', _('Details ›', 'maofan'))
 		]);
 		var connNumEl = el('span', 'mf-kpi-num', '—');
 		var connMaxEl = el('span', 'mf-kpi-max', '');
@@ -2004,25 +1535,19 @@ function mount(root, api) {
 		};
 
 		// NAT KPI card with capsule badge + compact refresh button
-		var natCard = el('section', 'mf-card mf-kpi');
-		var natBtn = button('刷新', triggerNat, 'mf-btn mf-btn-xs', 'refresh');
-		natBtn.title = '重新检测 NAT 类型';
-		var natTitleEl = el('span', 'mf-kpi-title', 'NAT 类型');
+		var natCard = el('section', 'mf-card mf-kpi mf-nat-card');
+		var natBtn = button(_('Test', 'maofan'), triggerNat, 'mf-btn mf-btn-xs', 'refresh');
+		natBtn.title = _('Test NAT using an external STUN server', 'maofan');
+		var natTitleEl = el('span', 'mf-kpi-title', _('NAT type', 'maofan'));
 		var natHead = add(el('div', 'mf-kpi-head'), [
 			icon('nat', 'mf-kpi-ico'),
 			natTitleEl,
 			natBtn
 		]);
-		var natBadge = el('span', 'mf-badge muted', '尚未检测');
+		var natBadge = el('span', 'mf-badge muted', _('Not tested', 'maofan'));
 		var natValWrap = add(el('div', 'mf-kpi-val mf-kpi-badge-wrap'), [natBadge]);
-		var natNote = el('span', 'mf-note', '等待检测');
-		var natExtLink = el('a', 'mf-kpi-ext-link', '测 NAT ↗');
-		natExtLink.href = 'https://mao.fan/mynat';
-		natExtLink.target = '_blank';
-		natExtLink.rel = 'noreferrer';
-		natExtLink.title = '前往 mao.fan/mynat 在线检测 NAT 类型';
-		var natFoot = add(el('div', 'mf-nat-foot'), [natNote, natExtLink]);
-		add(natCard, [natHead, natValWrap, natFoot]);
+		var natNote = el('span', 'mf-note', _('Awaiting test', 'maofan'));
+		add(natCard, [natHead, natValWrap, natNote]);
 
 		var metrics = add(el('div', 'mf-metrics'), [
 			downCard.card,
@@ -2036,12 +1561,12 @@ function mount(root, api) {
 		var portsActivePill = el('span', 'mf-pill-muted', '');
 		var portsHeadLeft = add(el('div', 'mf-card-title-left'), [
 			icon('wired', 'mf-card-ico'),
-			el('h3', '', '物理接口'),
+			el('h3', '', _('Physical ports', 'maofan')),
 			portsActivePill
 		]);
 		var portsLegend = add(el('span', 'mf-ports-legend'), [
-			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-up'), document.createTextNode('已连接')]),
-			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-down'), document.createTextNode('未连接')])
+			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-up'), document.createTextNode(_('Connected', 'maofan'))]),
+			add(el('span', 'mf-legend-item'), [el('i', 'mf-dot is-down'), document.createTextNode(_('Disconnected', 'maofan'))])
 		]);
 		var portsCardHead = add(el('div', 'mf-card-head mf-ports-card-head'), [portsHeadLeft, portsLegend]);
 		var ethStripEl = el('div', 'mf-eth-strip');
@@ -2056,7 +1581,7 @@ function mount(root, api) {
 		trafficSubEl.style.display = 'none';
 		var trafficHeadLeft = add(el('div', 'mf-card-title-left'), [
 			icon('chart', 'mf-card-ico mf-down'),
-			el('h3', '', '实时流量'),
+			el('h3', '', _('Traffic', 'maofan')),
 			trafficSubEl
 		]);
 		var trafficViewBtns = {};
@@ -2072,13 +1597,13 @@ function mount(root, api) {
 		}
 		var trafficTools = add(el('div', 'mf-traffic-tools'), [
 			add(el('span', 'mf-legend-pair'), [
-				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark down'), document.createTextNode('下载')]),
-				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark up'), document.createTextNode('上传')])
+				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark down'), document.createTextNode(_('Download', 'maofan'))]),
+				add(el('span', 'mf-legend-chip'), [el('i', 'mf-line-mark up'), document.createTextNode(_('Upload', 'maofan'))])
 			]),
 			add(el('div', 'mf-seg'), [
-				makeTrafficBtn('15m', '15 分钟'),
-				makeTrafficBtn('today', '今日'),
-				makeTrafficBtn('7d', '7 天')
+				makeTrafficBtn('15m', _('15 min', 'maofan')),
+				makeTrafficBtn('today', _('Today', 'maofan')),
+				makeTrafficBtn('7d', _('7 days', 'maofan'))
 			])
 		]);
 		var chartWrap = el('div', 'mf-chart-wrap');
@@ -2101,16 +1626,16 @@ function mount(root, api) {
 			return { row: rowEl, labelEl: labelEl, valEl: valEl };
 		}
 		var wanIpRow = makeInfoRow('WAN IPv4');
-		var pubIpRow = makeInfoRow('公网 IPv4');
-		var gwRow = makeInfoRow('默认网关');
+		var pubIpRow = makeInfoRow(_('Public IPv4', 'maofan'));
+		var gwRow = makeInfoRow(_('Default gateway', 'maofan'));
 		var gwLatPill = el('span', 'mf-badge-sm muted mf-gw-lat-pill', '—');
 		var gwLatRow = add(el('div', 'mf-row'), [
-			el('span', 'mf-row-label', '网关延迟'),
+			el('span', 'mf-row-label', _('Gateway latency', 'maofan')),
 			gwLatPill
 		]);
 		var dnsValEl = el('div', 'mf-dns-list');
 		var dnsRow = {
-			row: add(el('div', 'mf-row'), [el('span', 'mf-row-label', 'DNS 服务器'), dnsValEl]),
+			row: add(el('div', 'mf-row'), [el('span', 'mf-row-label', _('DNS servers', 'maofan')), dnsValEl]),
 			valEl: dnsValEl
 		};
 		var ipv6ValEl = el('div', 'mf-ipv6-val');
@@ -2128,20 +1653,20 @@ function mount(root, api) {
 		]);
 
 		add(internetCard, [
-			cardHeader('globe', '上网信息', '', internetHeadExtra),
+			cardHeader('globe', _('Uplink details', 'maofan'), '', internetHeadExtra),
 			internetRows
 		]);
 
 		// Clients card (Online / Offline tabs + Month / Today traffic period switch)
 		var devicesCard = el('section', 'mf-card mf-devices-card');
-		var tabOnlineBtn = el('button', 'mf-seg-btn is-active', '在线 0');
+		var tabOnlineBtn = el('button', 'mf-seg-btn is-active', _('Online 0', 'maofan'));
 		tabOnlineBtn.type = 'button';
 		tabOnlineBtn.onclick = function() {
 			clientTabMode = 'online';
 			showAllDevices = false;
 			if (latest) updateView(latest);
 		};
-		var tabOfflineBtn = el('button', 'mf-seg-btn', '离线 0');
+		var tabOfflineBtn = el('button', 'mf-seg-btn', _('Offline 0', 'maofan'));
 		tabOfflineBtn.type = 'button';
 		tabOfflineBtn.onclick = function() {
 			clientTabMode = 'offline';
@@ -2151,18 +1676,18 @@ function mount(root, api) {
 		};
 		// #36: Compact sort dropdown button (replaces bulky 3-segment strip)
 		var SORT_OPTS = [
-			['rate', '按速率', '按实时速率', '活跃优先 · 待机防跳动'],
-			['traffic', '按流量', '按累计流量', '按今日 / 本月总流量降序'],
-			['name', '按名称', '按设备名称', '字母顺序固定不变']
+			['rate', _('Rate', 'maofan'), _('Current rate', 'maofan'), _('Active devices first, stable order for idle devices', 'maofan')],
+			['traffic', _('Traffic', 'maofan'), _('Total traffic', 'maofan'), _('Daily or monthly totals, highest first', 'maofan')],
+			['name', _('Name', 'maofan'), _('Device name', 'maofan'), _('Alphabetical order', 'maofan')]
 		];
-		var sortLabelEl = el('span', '', '按速率');
+		var sortLabelEl = el('span', '', _('Rate', 'maofan'));
 		var sortTrigger = add(el('button', 'mf-sort-trigger'), [
 			icon('sort', 'mf-sort-ico'),
 			sortLabelEl,
 			icon('chevDown', 'mf-sort-chev')
 		]);
 		sortTrigger.type = 'button';
-		sortTrigger.title = '切换客户端排序方式';
+		sortTrigger.title = _('Sort clients', 'maofan');
 		var sortMenu = el('div', 'mf-sort-menu');
 		var sortWrap = add(el('div', 'mf-sort-wrap'), [sortTrigger, sortMenu]);
 		var sortBtns = {};
@@ -2191,13 +1716,13 @@ function mount(root, api) {
 			sortWrap.classList.toggle('is-open');
 		};
 
-		var periodBtnToday = el('button', 'mf-seg-btn is-active', '今日');
+		var periodBtnToday = el('button', 'mf-seg-btn is-active', _('Today', 'maofan'));
 		periodBtnToday.type = 'button';
 		periodBtnToday.onclick = function() {
 			trafficPeriodMode = 'today';
 			if (latest) updateView(latest);
 		};
-		var periodBtnMonth = el('button', 'mf-seg-btn', '本月');
+		var periodBtnMonth = el('button', 'mf-seg-btn', _('This month', 'maofan'));
 		periodBtnMonth.type = 'button';
 		periodBtnMonth.onclick = function() {
 			trafficPeriodMode = 'period';
@@ -2208,7 +1733,7 @@ function mount(root, api) {
 			add(el('div', 'mf-seg mf-seg-xs'), [periodBtnToday, periodBtnMonth])
 		]);
 		var wifiFilterText = el('span', '', '');
-		var wifiFilterClear = el('button', 'mf-wf-filter-clear', '清除筛选 ×');
+		var wifiFilterClear = el('button', 'mf-wf-filter-clear', _('Clear filter ×', 'maofan'));
 		wifiFilterClear.type = 'button';
 		wifiFilterClear.onclick = function() {
 			wifiFilter = null;
@@ -2222,7 +1747,7 @@ function mount(root, api) {
 		wifiFilterBar.style.display = 'none';
 		var devHeaderLeft = add(el('div', 'mf-card-title-left'), [
 			icon('devices', 'mf-card-ico'),
-			el('h3', '', '客户端'),
+			el('h3', '', _('Clients', 'maofan')),
 			add(el('div', 'mf-seg mf-seg-xs mf-client-tabs'), [tabOnlineBtn, tabOfflineBtn])
 		]);
 		var devHead = add(el('div', 'mf-card-head'), [devHeaderLeft, devHeadRight]);
@@ -2230,19 +1755,19 @@ function mount(root, api) {
 		var tableWrap = el('div', 'mf-table-wrap');
 		var table = el('table', 'mf-table');
 		var headRow = el('tr');
-		var colAccessTh = el('th', '', '接入方式');
-		var colDownTh = el('th', '', '下载');
-		var colUpTh = el('th', '', '上传');
-		var colLastSeenTh = el('th', '', '最后在线');
+		var colAccessTh = el('th', '', _('Access', 'maofan'));
+		var colDownTh = el('th', '', _('Download', 'maofan'));
+		var colUpTh = el('th', '', _('Upload', 'maofan'));
+		var colLastSeenTh = el('th', '', _('Last seen', 'maofan'));
 		colLastSeenTh.style.display = 'none';
-		var totalColTh = el('th', 'is-right', '今日流量');
-		add(headRow, [el('th', '', '设备'), colAccessTh, colDownTh, colUpTh, colLastSeenTh, totalColTh]);
+		var totalColTh = el('th', 'is-right', _('Traffic today', 'maofan'));
+		add(headRow, [el('th', '', _('Device', 'maofan')), colAccessTh, colDownTh, colUpTh, colLastSeenTh, totalColTh]);
 		table.appendChild(add(el('thead'), [headRow]));
 		var tableBody = el('tbody');
 		table.appendChild(tableBody);
 		tableWrap.appendChild(table);
 
-		var emptyClientsEl = el('p', 'mf-note mf-empty', '暂无已发现设备');
+		var emptyClientsEl = el('p', 'mf-note mf-empty', _('No devices detected', 'maofan'));
 		emptyClientsEl.style.display = 'none';
 		var toggleMoreBtn = el('button', 'mf-more-btn', '');
 		toggleMoreBtn.type = 'button';
@@ -2254,7 +1779,7 @@ function mount(root, api) {
 		};
 		var nlbwNoticeEl = add(el('div', 'mf-notice warn'), [
 			icon('alert', 'mf-notice-svg'),
-			el('span', '', '暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。')
+			el('span', '', _('Per-device traffic needs nlbwmon or kernel connection tracking counters.', 'maofan'))
 		]);
 		nlbwNoticeEl.style.display = 'none';
 
@@ -2262,8 +1787,8 @@ function mount(root, api) {
 		try { offloadDismissed = sessionStorage.getItem('maofan-offload-notice-dismissed') === '1'; } catch (e) {}
 		var offloadCloseBtn = el('button', 'mf-notice-close', '×');
 		offloadCloseBtn.type = 'button';
-		offloadCloseBtn.title = '本次会话不再提示';
-		offloadCloseBtn.setAttribute('aria-label', '关闭提示');
+		offloadCloseBtn.title = _('Dismiss for this session', 'maofan');
+		offloadCloseBtn.setAttribute('aria-label', _('Dismiss', 'maofan'));
 		var offloadNoticeText = el('span', '', '');
 		var offloadNoticeEl = add(el('div', 'mf-notice info mf-notice-dismissible'), [
 			icon('info', 'mf-notice-svg'),
@@ -2302,7 +1827,7 @@ function mount(root, api) {
 		var memBarFill = el('div', 'mf-bar-fill mf-bar-down');
 		var memDetailEl = el('span', 'mf-note mf-hw-right', '');
 		var hwMemRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-			el('span', 'mf-hw-label', '内存'),
+			el('span', 'mf-hw-label', _('Memory', 'maofan')),
 			memPctEl,
 			add(el('div', 'mf-bar-track mf-hw-bar'), [memBarFill]),
 			memDetailEl
@@ -2312,7 +1837,7 @@ function mount(root, api) {
 		var storageFill = el('div', 'mf-bar-fill mf-bar-down');
 		var storageValEl = el('span', 'mf-note mf-hw-right', '—');
 		var hwStorageRow = add(el('div', 'mf-hw-row mf-hw-metric-grid'), [
-			el('span', 'mf-hw-label', '存储'),
+			el('span', 'mf-hw-label', _('Storage', 'maofan')),
 			storagePctEl,
 			add(el('div', 'mf-bar-track mf-hw-bar'), [storageFill]),
 			storageValEl
@@ -2320,14 +1845,14 @@ function mount(root, api) {
 
 		var tempGrid = el('div', 'mf-temp-grid');
 		var hwTempBlock = add(el('div', 'mf-hw-row mf-hw-temp-grid'), [
-			el('span', 'mf-hw-label', '温度'),
+			el('span', 'mf-hw-label', _('Temp.', 'maofan')),
 			tempGrid
 		]);
 
 		var featuresWrap = el('div', 'mf-features-row');
 
 		add(hwCard, [
-			cardHeader('router', '路由器状态', ''),
+			cardHeader('router', _('System status', 'maofan'), ''),
 			hwCpuRow,
 			hwMemRow,
 			hwStorageRow,
@@ -2338,24 +1863,24 @@ function mount(root, api) {
 		// Wireless Summary Card (auto falls back to Quick Links on wired/x86 routers)
 		var urls = api.urls || {};
 		var wifiCard = el('section', 'mf-card mf-wifi-card');
-		var wifiManageLink = el('a', 'mf-card-link', '管理 ›');
+		var wifiManageLink = el('a', 'mf-card-link', _('Manage ›', 'maofan'));
 		wifiManageLink.href = urls.wireless || '/cgi-bin/luci/admin/network/wireless';
-		var wifiCardHead = cardHeader('wifi', '无线网络', 'mf-down', wifiManageLink);
+		var wifiCardHead = cardHeader('wifi', _('Wi-Fi', 'maofan'), 'mf-down', wifiManageLink);
 		var wifiListEl = el('div', 'mf-wifi-list');
 		add(wifiCard, [wifiCardHead, wifiListEl]);
 
 		var quickCard = el('section', 'mf-card mf-quick-card');
 		var quickGrid = add(el('div', 'mf-quick-grid'), [
-			add(el('a', 'mf-quick-item'), [icon('wired', 'mf-ico'), el('span', '', '网络接口')]),
-			add(el('a', 'mf-quick-item'), [icon('alert', 'mf-ico'), el('span', '', '防火墙')]),
-			add(el('a', 'mf-quick-item'), [icon('clock', 'mf-ico'), el('span', '', '系统日志')]),
-			add(el('a', 'mf-quick-item'), [icon('disk', 'mf-ico'), el('span', '', '软件包')])
+			add(el('a', 'mf-quick-item'), [icon('wired', 'mf-ico'), el('span', '', _('Interfaces', 'maofan'))]),
+			add(el('a', 'mf-quick-item'), [icon('alert', 'mf-ico'), el('span', '', _('Firewall', 'maofan'))]),
+			add(el('a', 'mf-quick-item'), [icon('clock', 'mf-ico'), el('span', '', _('System log', 'maofan'))]),
+			add(el('a', 'mf-quick-item'), [icon('disk', 'mf-ico'), el('span', '', _('Software', 'maofan'))])
 		]);
 		quickGrid.children[0].href = urls.network || '/cgi-bin/luci/admin/network/network';
 		quickGrid.children[1].href = urls.firewall || '/cgi-bin/luci/admin/network/firewall';
 		quickGrid.children[2].href = urls.syslog || '/cgi-bin/luci/admin/status/syslog';
 		quickGrid.children[3].href = urls.software || '/cgi-bin/luci/admin/system/package-manager';
-		add(quickCard, [cardHeader('devices', '常用入口', ''), quickGrid]);
+		add(quickCard, [cardHeader('devices', _('Shortcuts', 'maofan'), ''), quickGrid]);
 		quickCard.style.display = 'none';
 
 		var rightBottomCol = add(el('div', 'mf-col-right-bottom'), [
@@ -2379,7 +1904,6 @@ function mount(root, api) {
 			icon: icon,
 			guessIcon: guessDeviceIcon
 		};
-		updateModal = createUpdateModal();
 		settingsModal = createSettingsModal();
 		connModal = overlays.createConnectionsModal(root, api, overlayHelpers);
 		deviceDrawer = overlays.createDeviceDrawer(root, api, overlayHelpers, {
@@ -2400,7 +1924,6 @@ function mount(root, api) {
 
 		ui = {
 			modelEl: modelEl,
-			updatePill: updatePill,
 			statusEl: statusEl,
 			statusDot: statusDot,
 			statusWanText: statusWanText,
@@ -2497,7 +2020,7 @@ function mount(root, api) {
 				: ((stats && stats.daily) || []);
 			var sumAll = 0;
 			arr.forEach(function(p) { sumAll += (p[0] || 0) + (p[1] || 0); });
-			setText(ui.trafficSubEl, (trafficView === 'today' ? '今日共 ' : '7 天共 ') + core.bytes(sumAll));
+			setText(ui.trafficSubEl, (trafficView === 'today' ? (_('Today', 'maofan') + ' ') : (_('Last 7 days', 'maofan') + ' ')) + core.bytes(sumAll));
 			ui.trafficSubEl.style.display = '';
 			ui.chart.updateBars(trafficView, stats);
 		} else {
@@ -2574,7 +2097,7 @@ function mount(root, api) {
 		var activeMacs = new Set();
 		var desiredNodes = [];
 
-		setText(ui.colAccessTh, isOfflineTab ? '上次接入' : '接入方式');
+		setText(ui.colAccessTh, isOfflineTab ? _('Last access', 'maofan') : _('Access', 'maofan'));
 		ui.colDownTh.style.display = isOfflineTab ? 'none' : '';
 		ui.colUpTh.style.display = isOfflineTab ? 'none' : '';
 		ui.colLastSeenTh.style.display = isOfflineTab ? '' : 'none';
@@ -2601,17 +2124,17 @@ function mount(root, api) {
 
 			var rawAccess = d.client.access || d.client.device || '';
 			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
-			var isHist = rawAccess === '历史记录';
+			var isHist = rawAccess === 'History';
 			var accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
 			if (entry.accessType !== accessKind) {
 				entry.accessType = accessKind;
 				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
 			}
-			var accessLabel = isWifi ? (rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi') : (isHist ? '历史记录' : '有线');
+			var accessLabel = isWifi ? (rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi') : (isHist ? _('History', 'maofan') : _('Wired', 'maofan'));
 			setText(entry.accessText, accessLabel);
 			entry.accessText.parentNode.title = d.client.signal != null
-				? (rawAccess + ' · 信号 ' + d.client.signal + ' dBm')
-				: rawAccess;
+				? (rawAccess + (' ' + _('· Signal', 'maofan') + ' ') + d.client.signal + ' dBm')
+				: accessLabel;
 
 			entry.downTd.style.display = isOfflineTab ? 'none' : '';
 			entry.upTd.style.display = isOfflineTab ? 'none' : '';
@@ -2663,7 +2186,7 @@ function mount(root, api) {
 			ui.toggleMoreBtn.style.display = '';
 			setText(
 				ui.toggleMoreBtn,
-				showAllDevices ? '收起列表' : ('展开全部' + (isOfflineTab ? '离线' : '在线') + '客户端（共 ' + list.length + ' 台）')
+				showAllDevices ? _('Show less', 'maofan') : (_('Show all', 'maofan') + (isOfflineTab ? _('Offline', 'maofan') : _('Online', 'maofan')) + (_('Clients (', 'maofan') + ' ') + list.length + _(')', 'maofan'))
 			);
 		} else {
 			ui.toggleMoreBtn.style.display = 'none';
@@ -2686,14 +2209,14 @@ function mount(root, api) {
 		if (p.role === 'wan')
 			iconBox.appendChild(el('span', 'mf-port-wan-badge', 'W'));
 		var label = p.label || p.name;
-		var duplexText = p.duplex === 'full' ? '全双工' : (p.duplex === 'half' ? '半双工' : '');
+		var duplexText = p.duplex === 'full' ? _('Full duplex', 'maofan') : (p.duplex === 'half' ? _('Half duplex', 'maofan') : '');
 		var speedText = isUsb
-			? (up ? (p.usb_gen || '已连接') : '未连接')
+			? (up ? (p.usb_gen || _('Connected', 'maofan')) : _('Disconnected', 'maofan'))
 			: formatPortSpeed(p.speed, up);
 		if (isUsb) {
-			item.title = label + ' · ' + (up ? ('已连接 · ' + (p.product || 'USB 设备')) : '未插入设备');
+			item.title = label + ' · ' + (up ? ((_('Connected ·', 'maofan') + ' ') + (p.product || _('USB devices', 'maofan'))) : _('No devices connected', 'maofan'));
 		} else {
-			item.title = label + ' (' + p.name + ') · ' + (up ? '已连接' : '未连接') +
+			item.title = label + ' (' + p.name + ') · ' + (up ? _('Connected', 'maofan') : _('Disconnected', 'maofan')) +
 				(p.speed > 0 ? (' · ' + p.speed + ' Mbps') : '') +
 				(duplexText ? (' · ' + duplexText) : '');
 		}
@@ -2716,7 +2239,7 @@ function mount(root, api) {
 		ui.portsCard.style.display = '';
 		var upCnt = ethList.filter(function(p) { return p.up; }).length +
 			usbList.filter(function(p) { return p.up; }).length;
-		setText(ui.portsActivePill, '已连接 ' + upCnt + ' / ' + total);
+		setText(ui.portsActivePill, (_('Connected', 'maofan') + ' ') + upCnt + ' / ' + total);
 
 		ui.ethStripEl.replaceChildren.apply(ui.ethStripEl, ethList.map(makePortNode));
 		ui.ethStripEl.style.setProperty('--mf-port-cnt', String(Math.max(1, ethList.length)));
@@ -2752,11 +2275,11 @@ function mount(root, api) {
 			var badgeCls = is6g ? 'warn' : (is5g ? 'info' : 'ok');
 			var badge = el('span', 'mf-badge-sm ' + badgeCls, bandLabel);
 			var subParts = [];
-			if (r.channel != null) subParts.push('信道 ' + r.channel);
+			if (r.channel != null) subParts.push((_('Channel', 'maofan') + ' ') + r.channel);
 			if (r.htmode) subParts.push(formatHtmode(r.htmode));
 			var ssidLine = add(el('div', 'mf-wifi-ssid-row'), [
 				el('strong', 'mf-wifi-ssid', r.ssid),
-				r.encryption ? el('span', 'mf-wifi-enc' + (r.encryption === '无加密' ? ' is-open' : ''), r.encryption) : null
+				r.encryption ? el('span', 'mf-wifi-enc' + (r.encryption === 'No encryption' ? ' is-open' : ''), r.encryption === 'No encryption' ? _('No encryption', 'maofan') : (r.encryption === 'Encrypted' ? _('Encrypted', 'maofan') : r.encryption)) : null
 			]);
 			var mid = add(el('div', 'mf-wifi-mid'), [
 				ssidLine,
@@ -2769,9 +2292,9 @@ function mount(root, api) {
 			);
 			var cnt;
 			if (cntVal > 0) {
-				cnt = el('button', 'mf-wifi-cnt is-clickable' + (isFiltered ? ' is-active' : ''), cntVal + ' 台 ›');
+				cnt = el('button', 'mf-wifi-cnt is-clickable' + (isFiltered ? ' is-active' : ''), cntVal + (' ' + _('clients ›', 'maofan')));
 				cnt.type = 'button';
-				cnt.title = isFiltered ? '点击取消筛选，显示全部在线设备' : ('点击查看连接在 ' + r.ssid + ' (' + bandLabel + ') 下的设备');
+				cnt.title = isFiltered ? _('Show all online devices', 'maofan') : ((_('Show clients on', 'maofan') + ' ') + r.ssid + ' (' + bandLabel + _(')', 'maofan'));
 				cnt.onclick = function() {
 					if (isFiltered) {
 						wifiFilter = null;
@@ -2785,7 +2308,7 @@ function mount(root, api) {
 					if (latest) updateView(latest);
 				};
 			} else {
-				cnt = el('span', 'mf-wifi-cnt', '0 台');
+				cnt = el('span', 'mf-wifi-cnt', _('0 clients', 'maofan'));
 			}
 			return add(el('div', 'mf-wifi-row'), [badge, mid, cnt]);
 		});
@@ -2862,8 +2385,7 @@ function mount(root, api) {
 
 		var modelName = (s.board && s.board.model) || 'OpenWrt';
 		setText(ui.modelEl, modelName);
-		if (s.update)
-			maybeCheckUpdate(s.update);
+		ui.modelEl.title = modelName;
 
 		var wanSummary = core.summarizeWans(s.wans, s.wan);
 		var isMultiWan = wanSummary.total > 1;
@@ -2881,19 +2403,19 @@ function mount(root, api) {
 		var statusWanText;
 		if (isMultiWan) {
 			if (wanSummary.state === 'ok')
-				statusWanText = wanSummary.total === 2 ? '双 WAN 正常' : ('多 WAN 正常（' + wanSummary.online + '/' + wanSummary.total + '）');
+				statusWanText = wanSummary.total === 2 ? _('Both WANs online', 'maofan') : (_('WANs online (', 'maofan') + wanSummary.online + '/' + wanSummary.total + ')');
 			else if (wanSummary.state === 'partial')
-				statusWanText = 'WAN 部分在线（' + wanSummary.online + '/' + wanSummary.total + ' · ' + wanSummary.offlineNames.join(', ') + ' 离线）';
+				statusWanText = _('Some WANs online (', 'maofan') + wanSummary.online + '/' + wanSummary.total + ' · ' + wanSummary.offlineNames.join(', ') + (' ' + _('offline)', 'maofan'));
 			else
-				statusWanText = 'WAN 均未连接';
+				statusWanText = _('All WANs disconnected', 'maofan');
 		} else {
 			statusWanText = uplink.status;
 		}
 		setText(ui.statusWanText, statusWanText);
 		setText(ui.wanIpLabel, isMultiWan ? 'WAN IPv4' : uplink.ipLabel);
-		setText(ui.natTitleEl, isMultiWan ? 'NAT 类型' : uplink.natTitle);
-		setText(ui.statusDevText, (s.clients || []).length + ' 台在线客户端');
-		setText(ui.statusUptimeText, '已运行 ' + formatUptime(s.uptime));
+		setText(ui.natTitleEl, isMultiWan ? _('NAT type', 'maofan') : uplink.natTitle);
+		setText(ui.statusDevText, _('Online clients: %d', 'maofan').format((s.clients || []).length));
+		setText(ui.statusUptimeText, (_('Uptime', 'maofan') + ' ') + formatUptime(s.uptime));
 
 		if (errorText) {
 			setText(ui.errorEl, errorText);
@@ -2925,8 +2447,8 @@ function mount(root, api) {
 			wanSummary.list.forEach(function(w) {
 				var lbl = w.label || w.name;
 				if (!w.up) {
-					downParts.push(lbl + ' 离线');
-					upParts.push(lbl + ' 离线');
+					downParts.push(lbl + (' ' + _('offline', 'maofan')));
+					upParts.push(lbl + (' ' + _('offline', 'maofan')));
 				} else if (w.rate && w.rate.rx != null) {
 					hasPerWanRate = true;
 					downParts.push(lbl + ' ' + core.rate(w.rate.rx));
@@ -2935,8 +2457,8 @@ function mount(root, api) {
 			});
 			ui.downNote.className = 'mf-note mf-kpi-note-multi';
 			ui.upNote.className = 'mf-note mf-kpi-note-multi';
-			var downNoteText = hasPerWanRate ? downParts.join(' · ') : '多 WAN 聚合接收速率';
-			var upNoteText = hasPerWanRate ? upParts.join(' · ') : '多 WAN 聚合发送速率';
+			var downNoteText = hasPerWanRate ? downParts.join(' · ') : _('Combined WAN receive rate', 'maofan');
+			var upNoteText = hasPerWanRate ? upParts.join(' · ') : _('Combined WAN transmit rate', 'maofan');
 			setText(ui.downNote, downNoteText);
 			setText(ui.upNote, upNoteText);
 			ui.downNote.title = downNoteText;
@@ -2955,35 +2477,33 @@ function mount(root, api) {
 
 		// KPI: NAT badge (unified Chinese labels, no hover tooltip)
 		var natMap = {
-			open: { text: '公网直连', cls: 'ok' },
-			'full-cone': { text: 'NAT1 · 全锥形', cls: 'ok' },
-			restricted: { text: 'NAT2 · 受限锥形', cls: 'info' },
-			'port-restricted': { text: 'NAT3 · 端口受限', cls: 'warn' },
-			symmetric: { text: 'NAT4 · 对称形', cls: 'danger' },
-			unknown: { text: '无法完整判定', cls: 'muted' }
+			open: { text: _('Public IP', 'maofan'), cls: 'ok' },
+			'full-cone': { text: _('NAT1 · Full cone', 'maofan'), cls: 'ok' },
+			restricted: { text: _('NAT2 · Restricted cone', 'maofan'), cls: 'info' },
+			'port-restricted': { text: _('NAT3 · Port restricted', 'maofan'), cls: 'warn' },
+			symmetric: { text: _('NAT4 · Symmetric', 'maofan'), cls: 'danger' },
+			unknown: { text: _('Inconclusive', 'maofan'), cls: 'muted' }
 		};
 		var natInfo;
 		if (s.nat_running)
-			natInfo = { text: '检测中…', cls: 'info' };
+			natInfo = { text: _('Testing…', 'maofan'), cls: 'info' };
 		else if (activeNat && s.time - activeNat.time > 86400)
-			natInfo = { text: '检测已过期', cls: 'muted' };
-		else if (activeNat && activeNat.type === 'unknown' && activeNat.error && activeNat.error.indexOf('maofan-stun') >= 0)
-			natInfo = { text: '需在线检测', cls: 'muted' };
+			natInfo = { text: _('Test expired', 'maofan'), cls: 'muted' };
 		else
-			natInfo = natMap[(activeNat || {}).type] || { text: '尚未检测', cls: 'muted' };
+			natInfo = natMap[(activeNat || {}).type] || { text: _('Not tested', 'maofan'), cls: 'muted' };
 
 		var longNatBadge = natInfo.text.length >= 16;
 		ui.natBadge.className = 'mf-badge ' + natInfo.cls + (longNatBadge ? ' is-compact' : '');
 		setText(ui.natBadge, natInfo.text);
 		var natScope = isMultiWan ? (activeWan.label || activeWan.name) : uplink.natNote;
-		var natNote = natScope + ' · ' + (s.nat_running ? '检测中' : ((!activeWan || !activeWan.up) ? '未联网' : '待检测'));
+		var natNote = natScope + ' · ' + (s.nat_running ? _('Testing', 'maofan') : ((!activeWan || !activeWan.up) ? _('No connection', 'maofan') : _('Not run', 'maofan')));
 		if (activeNat && activeNat.time) {
 			var ageMin = Math.max(0, Math.floor((s.time - activeNat.time) / 60));
-			var ageText = ageMin < 1 ? '刚刚' : (ageMin < 60 ? (ageMin + ' 分钟前') : (Math.floor(ageMin / 60) + ' 小时前'));
+			var ageText = ageMin < 1 ? _('Just now', 'maofan') : (ageMin < 60 ? (ageMin + (' ' + _('min ago', 'maofan'))) : (Math.floor(ageMin / 60) + (' ' + _('h ago', 'maofan'))));
 			natNote = natScope + ' · ' + ageText;
 		}
 		setText(ui.natNote, natNote);
-		ui.natBtn.disabled = !!s.nat_running;
+		ui.natBtn.disabled = !s.stun || !wanSummary.online || !!s.nat_running;
 		ui.natBtn.classList.toggle('is-spinning', !!s.nat_running);
 		ui.natCard.removeAttribute('title');
 
@@ -3003,7 +2523,7 @@ function mount(root, api) {
 					var active = w.name === selectedWanName;
 					var btn = el('button', 'mf-seg-btn mf-wan-tab-btn' + (active ? ' is-active' : ''));
 					btn.type = 'button';
-					btn.title = w.name + (w.up ? '（在线）' : '（离线）');
+					btn.title = w.name + (w.up ? (' ' + _('(online)', 'maofan')) : (' ' + _('(offline)', 'maofan')));
 					add(btn, [
 						el('i', 'mf-wan-tab-dot ' + (w.up ? 'is-up' : 'is-down')),
 						el('span', '', w.label || w.name)
@@ -3026,24 +2546,25 @@ function mount(root, api) {
 		ui.wanProtoPill.classList.toggle('is-down', !wanUp);
 		ui.wanProtoPill.classList.toggle('is-warn', wanUp && !isPppoe && !uplink.bypass);
 		ui.wanProtoDot.classList.toggle('is-up', wanUp);
-		setText(ui.wanProtoText, !wanUp ? '未联网' : (uplink.proto || formatWanProto(activeWan && activeWan.proto)));
+		setText(ui.wanProtoText, !wanUp ? _('No connection', 'maofan') : (uplink.proto || formatWanProto(activeWan && activeWan.proto)));
 		ui.wanProtoPill.title = uplink.role === 'lan'
-			? ('旁路由：经 LAN 口接入上游网络 · ' + formatWanProto(activeWan && activeWan.proto))
-			: ('上网方式：' + formatWanProto(activeWan && activeWan.proto));
+			? ((_('LAN uplink ·', 'maofan') + ' ') + formatWanProto(activeWan && activeWan.proto))
+			: ((_('Protocol:', 'maofan') + ' ') + formatWanProto(activeWan && activeWan.proto));
 		setText(ui.wanIpEl, activeWan && activeWan.ip);
 		setText(ui.pubIpEl, activeNat && activeNat.public_ip);
 		setText(ui.gwEl, activeWan && activeWan.gateway);
 		var lat = activeWan && activeWan.gateway_latency_ms;
+		ui.gwLatPill.parentNode.hidden = lat == null;
 		if (lat != null && Number.isFinite(lat)) {
 			var latText = lat < 1 ? '<1 ms' : (Math.round(lat) + ' ms');
 			var latCls = lat <= 15 ? 'ok' : (lat <= 50 ? 'warn' : 'danger');
 			ui.gwLatPill.className = 'mf-badge-sm mf-gw-lat-pill ' + latCls;
 			setText(ui.gwLatPill, latText);
-			ui.gwLatPill.title = '路由器到默认网关 ' + activeWan.gateway + ' 的 ICMP 往返延迟';
+			ui.gwLatPill.title = _('ICMP round trip to gateway %s', 'maofan').format(activeWan.gateway);
 		} else {
 			ui.gwLatPill.className = 'mf-badge-sm muted mf-gw-lat-pill';
-			setText(ui.gwLatPill, wanUp ? '检测中' : '—');
-			ui.gwLatPill.title = '等待首次网关延迟探测';
+			setText(ui.gwLatPill, wanUp ? _('Testing', 'maofan') : '—');
+			ui.gwLatPill.title = _('Awaiting gateway latency measurement', 'maofan');
 		}
 		var dnsList = ((activeWan && activeWan.dns) || []).slice(0, 2);
 		var dnsKey = dnsList.join(',');
@@ -3066,13 +2587,13 @@ function mount(root, api) {
 			if (v6Primary) {
 				var addrBtn = el('button', 'mf-ipv6-addr', v6Primary);
 				addrBtn.type = 'button';
-				addrBtn.title = '点击复制 IPv6 地址';
+				addrBtn.title = _('Copy IPv6 address', 'maofan');
 				addrBtn.onclick = function() {
 					copyText(v6Primary).then(function(ok) {
 						if (!ok) return;
 						var orig = v6Primary;
 						addrBtn.classList.add('is-copied');
-						setText(addrBtn, '已复制 ✓');
+						setText(addrBtn, _('Copied ✓', 'maofan'));
 						setTimeout(function() {
 							addrBtn.classList.remove('is-copied');
 							setText(addrBtn, orig);
@@ -3083,13 +2604,13 @@ function mount(root, api) {
 				if (v6Prefix && v6Prefix !== v6Primary) {
 					var prefBtn = el('button', 'mf-ipv6-prefix', 'PD ' + v6Prefix);
 					prefBtn.type = 'button';
-					prefBtn.title = '点击复制 IPv6 PD 前缀';
+					prefBtn.title = _('Copy delegated IPv6 prefix', 'maofan');
 					prefBtn.onclick = function() {
 						copyText(v6Prefix).then(function(ok) {
 							if (!ok) return;
 							var origP = 'PD ' + v6Prefix;
 							prefBtn.classList.add('is-copied');
-							setText(prefBtn, '已复制前缀 ✓');
+							setText(prefBtn, _('Prefix copied ✓', 'maofan'));
 							setTimeout(function() {
 								prefBtn.classList.remove('is-copied');
 								setText(prefBtn, origP);
@@ -3100,7 +2621,7 @@ function mount(root, api) {
 				}
 				ui.ipv6El.replaceChildren.apply(ui.ipv6El, nodes);
 			} else {
-				ui.ipv6El.replaceChildren(el('span', 'mf-row-val is-muted', '未获取地址'));
+				ui.ipv6El.replaceChildren(el('span', 'mf-row-val is-muted', _('No address', 'maofan')));
 			}
 		}
 
@@ -3109,11 +2630,11 @@ function mount(root, api) {
 
 		// Clients (Online & Offline)
 		var acc = s.accounting || {};
-		var periodLabel = acc.period || '本月';
+		var periodLabel = acc.period ? _(acc.period, 'maofan') : _('This month', 'maofan');
 		setText(ui.periodBtnMonth, periodLabel);
 		ui.periodBtnMonth.classList.toggle('is-active', trafficPeriodMode === 'period');
 		ui.periodBtnToday.classList.toggle('is-active', trafficPeriodMode === 'today');
-		setText(ui.totalColTh, (trafficPeriodMode === 'today' ? '今日' : periodLabel) + '流量');
+		setText(ui.totalColTh, trafficPeriodMode === 'today' ? _('Traffic today', 'maofan') : _('Traffic (%s)', 'maofan').format(periodLabel));
 
 		var totals = acc.totals || {};
 		var todayTotals = acc.today || {};
@@ -3175,8 +2696,8 @@ function mount(root, api) {
 		var offlineList = (s.offline_clients || []).map(function(c) { return wrapClientItem(c, true); });
 		allDeviceList = onlineList.concat(offlineList);
 
-		setText(ui.tabOnlineBtn, '在线 ' + onlineList.length);
-		setText(ui.tabOfflineBtn, '离线 ' + offlineList.length);
+		setText(ui.tabOnlineBtn, (_('Online', 'maofan') + ' ') + onlineList.length);
+		setText(ui.tabOfflineBtn, (_('Offline', 'maofan') + ' ') + offlineList.length);
 		ui.tabOnlineBtn.classList.toggle('is-active', clientTabMode === 'online');
 		ui.tabOfflineBtn.classList.toggle('is-active', clientTabMode === 'offline');
 		Object.keys(ui.sortBtns).forEach(function(k) {
@@ -3199,21 +2720,20 @@ function mount(root, api) {
 				return !wifiFilter.band || w.band === wifiFilter.band;
 			});
 			var wfBand = wifiFilter.band === '6 GHz' ? '6G' : (wifiFilter.band === '5 GHz' ? '5G' : '2.4G');
-			setText(ui.wifiFilterText, '当前仅显示连入 ' + (wifiFilter.ssid || wifiFilter.device) + ' (' + wfBand + ') 的 ' + activeList.length + ' 台设备');
+			setText(ui.wifiFilterText, (_('Showing clients on', 'maofan') + ' ') + (wifiFilter.ssid || wifiFilter.device) + ' (' + wfBand + (_(')', 'maofan') + ' ') + activeList.length + (' ' + _('devices', 'maofan')));
 			ui.wifiFilterBar.style.display = '';
 		} else {
 			ui.wifiFilterBar.style.display = 'none';
 		}
 		var acctAvail = !!(s.accounting && s.accounting.available);
 		updateDevicesTable(activeList, isOfflineTab, s.time, acctAvail);
-		setText(ui.emptyClientsEl, isOfflineTab ? '暂无离线客户端记录' : (wifiFilter ? '该无线网络下暂无在线设备' : '暂无在线客户端'));
+		setText(ui.emptyClientsEl, isOfflineTab ? _('No offline clients', 'maofan') : (wifiFilter ? _('No online clients on this wireless network', 'maofan') : _('No online clients', 'maofan')));
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
 		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
 		var offFeat = (s.features && s.features.offload) || {};
 		var hasBypassAccel = offFeat.mode === 'hw' || offFeat.mode === 'sfe' || !!offFeat.hw_flows;
 		if (hasBypassAccel && !ui.isOffloadDismissed()) {
-			var accelName = offFeat.mode === 'sfe' ? 'SFE 快速转发' : '硬件流卸载';
-			setText(ui.offloadNoticeText, '已开启' + accelName + '，部分加速流量可能绕过内核统计，导致实时速率或单设备流量偏低/偏高。');
+			setText(ui.offloadNoticeText, _('Offloading may affect per-device rates and totals. Statistics are kept in RAM until reboot.', 'maofan'));
 			ui.offloadNoticeEl.style.display = '';
 		} else {
 			ui.offloadNoticeEl.style.display = 'none';
@@ -3231,7 +2751,7 @@ function mount(root, api) {
 			seg.className = 'mf-cpu-seg' + (idx < activeSegs ? (' is-on tone-' + cpuTone) : '');
 		});
 		var cpuSpecParts = [];
-		if (s.cpu_cores) cpuSpecParts.push(s.cpu_cores + ' 核');
+		if (s.cpu_cores) cpuSpecParts.push(s.cpu_cores + (' ' + _('cores', 'maofan')));
 		if (s.cpu_freq_mhz) {
 			cpuSpecParts.push(s.cpu_freq_mhz >= 1000
 				? (s.cpu_freq_mhz / 1000).toFixed(1) + ' GHz'
@@ -3260,7 +2780,7 @@ function mount(root, api) {
 		ui.memBarFill.className = 'mf-bar-fill ' + (memPct >= 85 ? 'mf-bar-danger' : (memPct >= 70 ? 'mf-bar-warn' : 'mf-bar-down'));
 		setText(ui.memDetailEl, formatUsedTotal(memUsedBytes, memory.total));
 		if (memUsedBytes != null && memory.total)
-			ui.memDetailEl.title = '已用 ' + core.bytes(memUsedBytes) + ' · 可用 ' + core.bytes(memAvail) + ' · 总计 ' + core.bytes(memory.total);
+			ui.memDetailEl.title = (_('Used', 'maofan') + ' ') + core.bytes(memUsedBytes) + (' ' + _('· Free', 'maofan') + ' ') + core.bytes(memAvail) + (' ' + _('· Total', 'maofan') + ' ') + core.bytes(memory.total);
 
 		var storage = s.storage;
 		var availBytes = storage ? storage.bavail * storage.frsize : null;
@@ -3274,12 +2794,12 @@ function mount(root, api) {
 		ui.storageFill.style.width = usedStoragePct != null ? usedStoragePct.toFixed(1) + '%' : '0%';
 		ui.storageFill.className = 'mf-bar-fill ' + (storageLow ? 'mf-bar-danger' : (usedStoragePct >= 80 ? 'mf-bar-warn' : 'mf-bar-down'));
 		var storageText = (usedStorageBytes != null && totalBytes)
-			? (formatUsedTotal(usedStorageBytes, totalBytes) + (storageLow ? ' (空间不足)' : ''))
-			: (availBytes != null ? ('剩余 ' + core.bytes(availBytes)) : '—');
+			? (formatUsedTotal(usedStorageBytes, totalBytes) + (storageLow ? (' ' + _('(low space)', 'maofan')) : ''))
+			: (availBytes != null ? ((_('Free', 'maofan') + ' ') + core.bytes(availBytes)) : '—');
 		setText(ui.storageValEl, storageText);
 		ui.storageValEl.className = 'mf-note mf-hw-right' + (storageLow ? ' is-warn' : '');
 		if (usedStorageBytes != null && totalBytes)
-			ui.storageValEl.title = '已用 ' + core.bytes(usedStorageBytes) + ' · 剩余 ' + core.bytes(availBytes) + ' · 总计 ' + core.bytes(totalBytes);
+			ui.storageValEl.title = (_('Used', 'maofan') + ' ') + core.bytes(usedStorageBytes) + (' ' + _('· Free', 'maofan') + ' ') + core.bytes(availBytes) + (' ' + _('· Total', 'maofan') + ' ') + core.bytes(totalBytes);
 
 		// Temperature display: 'grid' (default classic 2-col) or 'stack' (B-mode aligned with CPU/Mem/Storage)
 		var tempLayout = (s.settings && s.settings.temp_layout === 'stack') ? 'stack' : 'grid';
@@ -3310,15 +2830,15 @@ function mount(root, api) {
 			return gauge;
 		}
 		if (temps.cpu != null)
-			tempNodes.push(makeTempGauge('CPU', 'CPU 核心', temps.cpu, 'CPU 传感器温度（健康区间 < 62℃）'));
+			tempNodes.push(makeTempGauge('CPU', _('CPU cores', 'maofan'), temps.cpu, _('CPU temperature', 'maofan')));
 		if (temps.wifi != null) {
 			var wTip = (temps.wifi_details || []).map(function(d) {
 				return d.band + ': ' + d.temp + '℃';
 			}).join(' · ');
-			tempNodes.push(makeTempGauge('Wi-Fi', 'Wi-Fi 射频', temps.wifi, (wTip ? (wTip + ' · ') : '') + '无线射频芯片温度'));
+			tempNodes.push(makeTempGauge('Wi-Fi', _('Wi-Fi radio', 'maofan'), temps.wifi, (wTip ? (wTip + ' · ') : '') + _('Radio temperature', 'maofan')));
 		}
 		if (!tempNodes.length)
-			tempNodes.push(el('span', 'mf-note', '此设备未提供温度'));
+			tempNodes.push(el('span', 'mf-note', _('No temperature sensor', 'maofan')));
 		ui.hwCard.classList.toggle('is-temp-stack', tempLayout === 'stack');
 		ui.tempGrid.className = 'mf-temp-grid' + (tempLayout === 'stack' ? ' is-stack' : (tempNodes.length <= 1 ? ' is-single' : ''));
 		ui.tempGrid.replaceChildren.apply(ui.tempGrid, tempNodes);
@@ -3337,21 +2857,18 @@ function mount(root, api) {
 			return tile;
 		}
 		var off = feat.offload || {};
-		var offLabelMap = { hw: '硬件加速', sfe: 'SFE 加速', sw: '软件卸载' };
-		var offText = off.enabled ? (offLabelMap[off.mode] || off.label || '已开启') : '已关闭';
-		var offCls = !off.enabled ? 'is-off' : (off.mode === 'hw' ? 'is-on' : 'is-warn');
+		var status = core.offloadStatus(off);
 		var cca = feat.congestion || {};
 		var ccaAlgoRaw = cca.algo ? String(cca.algo).toLowerCase() : '';
-		var ccaAlgo = ccaAlgoRaw ? ccaAlgoRaw.toUpperCase() : '未检测';
-		var ccaText = cca.enabled ? (ccaAlgo + ' 加速') : (ccaAlgoRaw ? (ccaAlgo + ' 默认') : '未检测');
+		var ccaAlgo = ccaAlgoRaw ? ccaAlgoRaw.toUpperCase() : _('Unknown', 'maofan');
 		var ccaCls = cca.enabled ? 'is-on' : (ccaAlgoRaw === 'cubic' ? 'is-info' : 'is-off');
 		var fc = feat.fullcone || {};
 		var fcOn = !!fc.enabled;
 
 		ui.featuresWrap.replaceChildren(
-			makeFeatTile('流量加速', offText, offCls, off.mode === 'hw' ? '已开启硬件流量加速（最佳性能）' : (off.enabled ? ('当前为' + (off.label || offText) + '（软件加速，未开启硬件加速）') : '未开启硬件加速、SFE 或软件流量卸载')),
-			makeFeatTile('拥塞控制', ccaText, ccaCls, cca.enabled ? ('已启用 ' + ccaAlgo + ' TCP 拥塞控制算法') : (ccaAlgoRaw ? ('当前使用内核默认算法 ' + ccaAlgo + '，未开启 BBR') : '未检测到 TCP 拥塞控制算法')),
-			makeFeatTile('FullCone NAT', fcOn ? '已开启' : '已关闭', fcOn ? 'is-on' : 'is-off', fcOn ? '全锥形 NAT 已开启' : '全锥形 NAT 当前已关闭')
+			makeFeatTile(_('Flow offload', 'maofan'), status.text, status.tone, status.hint),
+			makeFeatTile(_('Congestion control', 'maofan'), ccaAlgo, ccaCls, _('TCP congestion control algorithm', 'maofan')),
+			makeFeatTile('FullCone NAT', fcOn ? _('Configured', 'maofan') : _('Not configured', 'maofan'), fcOn ? 'is-info' : 'is-off', _('IPv4 full-cone NAT configuration', 'maofan'))
 		);
 		ui.featuresWrap.style.display = '';
 
@@ -3380,7 +2897,7 @@ function mount(root, api) {
 			if (myEpoch !== settingsEpoch)
 				return;
 			if (!s || !s.board || !s.wan)
-				throw Error('数据接口不可用');
+				throw Error(_('Data service unavailable', 'maofan'));
 			errorText = '';
 			s._previous = last;
 			updateView(s);
@@ -3396,7 +2913,7 @@ function mount(root, api) {
 		} catch (e) {
 			if (myEpoch !== settingsEpoch)
 				return;
-			errorText = '数据更新失败：' + (e.message || e);
+			errorText = (_('Refresh failed:', 'maofan') + ' ') + (e.message || e);
 			if (latest) {
 				updateView(latest);
 			} else {
@@ -3411,7 +2928,7 @@ function mount(root, api) {
 		}
 	}
 
-	root.appendChild(el('p', 'mf-note', '正在读取路由器数据…'));
+	root.appendChild(el('p', 'mf-note', _('Loading router data…', 'maofan')));
 	tick();
 	return cleanup;
 }

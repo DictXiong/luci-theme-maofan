@@ -1,0 +1,45 @@
+# MaoFan for LuCI
+
+[简体中文](README.md)
+
+This fork of [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 1.3.0 integrates with [ImmortalWrt Full for the XR1710G and W1701K](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed). The two boards and both network roles share the same theme. Thanks to the upstream project for the design, telemetry and device management code.
+
+## Using the dashboard
+
+Fresh Full installations select MaoFan. Upgrades that keep settings retain the current language and the selected theme when it is still installed. Switch under **System → System → Language and Style**. Selecting Glass restores the native overview and stops the MaoFan collector.
+
+- The dashboard covers uplinks, ports, clients, live connections and traffic. It reuses the wrtmesh topology and peer client view and links to Wireless WAN when those menus are available to the user. **Status → Overview** remains available.
+- MaoFan follows the LuCI language with English source strings and a Simplified Chinese catalog. Choose a built-in gradient or local images under `/www/luci-static/maofan/background/` for the login screen.
+- Save device labels, icons and appearance in `/etc/config/maofan`. Manage leases on the native DHCP page. The theme leaves DHCP, firewall and kernel accounting settings alone.
+- The collector runs only while the theme is selected. History lives in RAM until reboot. Per-device counters require kernel accounting or nlbwmon. Disable collection with `maofan.main.collector` or opt into gateway latency probes with `maofan.main.probe_gateway`.
+- **HW configured** describes configuration. **HW flow seen** means at least one conntrack entry carries `HW_OFFLOAD`. Other traffic may use software and per-device counters may be incomplete.
+- NAT testing asks for confirmation and shows the endpoint from `maofan.main.stun_host` and `stun_port`, initially `stun6.gou.fan:3478`. The test uses the system resolver and active IPv4 uplinks. The server can see the public address. Normal page loads require no external services.
+
+## Building
+
+Add the feed to the OpenWrt build tree's `feeds.conf` and select `luci-theme-maofan`. Pin production builds to a reviewed commit. See the [Full feed configuration](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed/blob/master/configs/dicttech-feeds.conf).
+
+```text
+src-git maofan https://github.com/DictXiong/luci-theme-maofan.git
+```
+
+```sh
+./scripts/feeds update maofan
+./scripts/feeds install -a -p maofan
+make menuconfig
+make defconfig
+```
+
+The theme pulls in `luci-app-maofan`, `maofan-data` and `maofan-stun`. Installing the package registers the theme. The firmware chooses its default. Updates use the firmware or signed package channel. This fork removes the standalone installer, web updater and lease-writing RPCs.
+
+## Testing
+
+From the repository root, run the following checks. Python tests need a C compiler and use loopback for STUN. The ucode suites need the corresponding OpenWrt modules.
+
+```sh
+python3 -B tests/test_integration.py
+node --test tests/core.test.mjs
+for test in tests/*.test.uc; do ucode "$test" || exit 1; done
+```
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for Apache-2.0 terms and credits.

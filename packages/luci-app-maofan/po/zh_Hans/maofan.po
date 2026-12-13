@@ -1,0 +1,1863 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "MaoFan dashboard"
+msgstr "仪表盘"
+
+msgctxt "maofan"
+msgid "(LAN uplink ·"
+msgstr "（旁路由模式 ·"
+
+msgctxt "maofan"
+msgid "(low space)"
+msgstr "(空间不足)"
+
+msgctxt "maofan"
+msgid "(manual, click"
+msgstr "（手动，点"
+
+msgctxt "maofan"
+msgid "(offline)"
+msgstr "（离线）"
+
+msgctxt "maofan"
+msgid "(online)"
+msgstr "（在线）"
+
+msgctxt "maofan"
+msgid "(system)"
+msgstr "（跟随系统）"
+
+msgctxt "maofan"
+msgid ")"
+msgstr ") 的"
+
+msgctxt "maofan"
+msgid ". Collecting uplink statistics…"
+msgstr "，正在重新采集上联数据…"
+
+msgctxt "maofan"
+msgid ". Reopen settings to see the restored values."
+msgstr "。请重新打开设置查看已恢复的值"
+
+msgctxt "maofan"
+msgid "/24 subnet"
+msgstr "/24 网段"
+
+msgctxt "maofan"
+msgid "0 clients"
+msgstr "0 台"
+
+msgctxt "maofan"
+msgid "15 min"
+msgstr "15 分钟"
+
+msgctxt "maofan"
+msgid "7 days"
+msgstr "7 天"
+
+msgctxt "maofan"
+msgid "7-day download"
+msgstr "7 天下载"
+
+msgctxt "maofan"
+msgid "7-day total"
+msgstr "7 天总计"
+
+msgctxt "maofan"
+msgid "7-day upload"
+msgstr "7 天上传"
+
+msgctxt "maofan"
+msgid "About backups"
+msgstr "查看配置备份说明"
+
+msgctxt "maofan"
+msgid "Access"
+msgstr "接入方式"
+
+msgctxt "maofan"
+msgid "Active"
+msgstr "活跃在线"
+
+msgctxt "maofan"
+msgid "Active connections"
+msgstr "活跃连接"
+
+msgctxt "maofan"
+msgid "Active devices first, stable order for idle devices"
+msgstr "活跃优先 · 待机防跳动"
+
+msgctxt "maofan"
+msgid "Active sessions"
+msgstr "活跃会话"
+
+msgctxt "maofan"
+msgid "All"
+msgstr "全部"
+
+msgctxt "maofan"
+msgid "All WANs disconnected"
+msgstr "WAN 均未连接"
+
+msgctxt "maofan"
+msgid "All devices"
+msgstr "全部终端"
+
+msgctxt "maofan"
+msgid "Alphabetical order"
+msgstr "字母顺序固定不变"
+
+msgctxt "maofan"
+msgid "Appliance"
+msgstr "空调家电"
+
+msgctxt "maofan"
+msgid "Assignment"
+msgstr "分配方式"
+
+msgctxt "maofan"
+msgid "At least one connection is hardware-offloaded. Other flows may use software."
+msgstr "连接跟踪表中存在硬件卸载会话，这不代表所有流量都已卸载。"
+
+msgctxt "maofan"
+msgid "Automatic"
+msgstr "自动"
+
+msgctxt "maofan"
+msgid "Automatic (one or more WANs, or LAN uplink)"
+msgstr "自动识别（推荐：支持单/多 WAN 与旁路由）"
+
+msgctxt "maofan"
+msgid "Automatic refresh paused"
+msgstr "已暂停自动刷新"
+
+msgctxt "maofan"
+msgid "Awaiting gateway latency measurement"
+msgstr "等待首次网关延迟探测"
+
+msgctxt "maofan"
+msgid "Awaiting test"
+msgstr "等待检测"
+
+msgctxt "maofan"
+msgid "Backup and restore"
+msgstr "配置备份与恢复"
+
+msgctxt "maofan"
+msgid "Backup help"
+msgstr "查看备份说明"
+
+msgctxt "maofan"
+msgid "Basic mode · 20 MHz"
+msgstr "基础模式 · 20 MHz"
+
+msgctxt "maofan"
+msgid "Both WANs online"
+msgstr "双 WAN 正常"
+
+msgctxt "maofan"
+msgid "Brand name"
+msgstr "自定义品牌标题"
+
+msgctxt "maofan"
+msgid "Built-in gradient (offline)"
+msgstr "内置纯流体渐变（零网络请求）"
+
+msgctxt "maofan"
+msgid "CPU cores"
+msgstr "CPU 核心"
+
+msgctxt "maofan"
+msgid "CPU temperature"
+msgstr "CPU 传感器温度"
+
+msgctxt "maofan"
+msgid "Camera"
+msgstr "摄像头"
+
+msgctxt "maofan"
+msgid "Cancel"
+msgstr "取消"
+
+msgctxt "maofan"
+msgid "Channel"
+msgstr "信道"
+
+msgctxt "maofan"
+msgid "Checking connection"
+msgstr "网络检测中"
+
+msgctxt "maofan"
+msgid "Clear filter ×"
+msgstr "清除筛选 ×"
+
+msgctxt "maofan"
+msgid "Clear highlight"
+msgstr "取消高亮"
+
+msgctxt "maofan"
+msgid "Click again for details ·"
+msgstr "再次点击节点进入详情 ·"
+
+msgctxt "maofan"
+msgid "Clients"
+msgstr "客户端"
+
+msgctxt "maofan"
+msgid "Clients ("
+msgstr "客户端（共"
+
+msgctxt "maofan"
+msgid "Close"
+msgstr "关闭"
+
+msgctxt "maofan"
+msgid "Closing"
+msgstr "待关闭"
+
+msgctxt "maofan"
+msgid "Collapse sidebar"
+msgstr "折叠侧边栏"
+
+msgctxt "maofan"
+msgid "Collecting daily statistics for the last 7 days…"
+msgstr "近 7 天按日统计已开启，随流量自动累积"
+
+msgctxt "maofan"
+msgid "Collecting daily totals for the last 7 days…"
+msgstr "近 7 天统计已启动，随家庭流量自动累积"
+
+msgctxt "maofan"
+msgid "Collecting hourly totals for today…"
+msgstr "今日按小时统计已启动，随家庭流量自动累积"
+
+msgctxt "maofan"
+msgid "Collecting traffic data…"
+msgstr "正在采集真实流量…"
+
+msgctxt "maofan"
+msgid "Color scheme"
+msgstr "深浅模式切换"
+
+msgctxt "maofan"
+msgid "Combined WAN receive rate"
+msgstr "多 WAN 聚合接收速率"
+
+msgctxt "maofan"
+msgid "Combined WAN transmit rate"
+msgstr "多 WAN 聚合发送速率"
+
+msgctxt "maofan"
+msgid "Configured"
+msgstr "已配置"
+
+msgctxt "maofan"
+msgid "Confirm reboot"
+msgstr "确定重启"
+
+msgctxt "maofan"
+msgid "Congestion control"
+msgstr "拥塞控制"
+
+msgctxt "maofan"
+msgid "Connected"
+msgstr "网络正常"
+
+msgctxt "maofan"
+msgid "Connected ·"
+msgstr "已连接 ·"
+
+msgctxt "maofan"
+msgid "Connecting"
+msgstr "连接中"
+
+msgctxt "maofan"
+msgid "Connecting ×"
+msgstr "连接中 ×"
+
+msgctxt "maofan"
+msgid "Connection state"
+msgstr "连接状态"
+
+msgctxt "maofan"
+msgid "Connection table usage"
+msgstr "连接池占用"
+
+msgctxt "maofan"
+msgid "Connection tracking is unavailable"
+msgstr "无法读取连接跟踪表"
+
+msgctxt "maofan"
+msgid "Connections"
+msgstr "连接数"
+
+msgctxt "maofan"
+msgid "Console"
+msgstr "游戏机"
+
+msgctxt "maofan"
+msgid "Container / VM"
+msgstr "容器/VM"
+
+msgctxt "maofan"
+msgid "Copied"
+msgstr "已复制"
+
+msgctxt "maofan"
+msgid "Copied ✓"
+msgstr "已复制 ✓"
+
+msgctxt "maofan"
+msgid "Copy IPv6 address"
+msgstr "点击复制 IPv6 地址"
+
+msgctxt "maofan"
+msgid "Copy delegated IPv6 prefix"
+msgstr "点击复制 IPv6 PD 前缀"
+
+msgctxt "maofan"
+msgid "Could not save settings. Check permissions and filesystem access."
+msgstr "保存配置失败，请检查只读文件系统或权限"
+
+msgctxt "maofan"
+msgid "Could not start test:"
+msgstr "无法开始检测："
+
+msgctxt "maofan"
+msgid "Could not verify public IPv4"
+msgstr "公网 IPv4 结果无法确认"
+
+msgctxt "maofan"
+msgid "Could not write settings"
+msgstr "写入配置失败"
+
+msgctxt "maofan"
+msgid "Current period"
+msgstr "本期"
+
+msgctxt "maofan"
+msgid "Current rate"
+msgstr "按实时速率"
+
+msgctxt "maofan"
+msgid "Custom list (e.g. wan1,wan2)…"
+msgstr "自定义多接口列表（如 wan1,wan2）…"
+
+msgctxt "maofan"
+msgid "Custom name (leave empty to reset)"
+msgstr "输入自定义名称（留空恢复默认）"
+
+msgctxt "maofan"
+msgid "DHCP"
+msgstr "DHCP 动态"
+
+msgctxt "maofan"
+msgid "DHCP settings"
+msgstr "DHCP 设置"
+
+msgctxt "maofan"
+msgid "DHCP status"
+msgstr "DHCP 状态"
+
+msgctxt "maofan"
+msgid "DHCP time left"
+msgstr "DHCP 剩余"
+
+msgctxt "maofan"
+msgid "DNS servers"
+msgstr "DNS 服务器"
+
+msgctxt "maofan"
+msgid "Daily download and upload totals over the last 7 days"
+msgstr "最近 7 天全家庭每日上下行流量"
+
+msgctxt "maofan"
+msgid "Daily or monthly totals, highest first"
+msgstr "按今日 / 本月总流量降序"
+
+msgctxt "maofan"
+msgid "Daily traffic over the last 7 days"
+msgstr "最近 7 天每日上下行流量柱状图"
+
+msgctxt "maofan"
+msgid "Dark"
+msgstr "深色"
+
+msgctxt "maofan"
+msgid "Dark mode"
+msgstr "深色模式"
+
+msgctxt "maofan"
+msgid "Data service unavailable"
+msgstr "数据接口不可用"
+
+msgctxt "maofan"
+msgid "Day %d"
+msgstr "第 %d 天"
+
+msgctxt "maofan"
+msgid "Default gateway"
+msgstr "默认网关"
+
+msgctxt "maofan"
+msgid "Desktop"
+msgstr "台式机"
+
+msgctxt "maofan"
+msgid "Destination"
+msgstr "目标地址"
+
+msgctxt "maofan"
+msgid "Destination IP"
+msgstr "目标 IP"
+
+msgctxt "maofan"
+msgid "Destinations ·"
+msgstr "目标服务器 ·"
+
+msgctxt "maofan"
+msgid "Details"
+msgstr "查看详情"
+
+msgctxt "maofan"
+msgid "Details ›"
+msgstr "查看明细 ›"
+
+msgctxt "maofan"
+msgid "Detect WAN interfaces automatically, fall back to a LAN uplink or specify the interfaces below."
+msgstr "自动识别单/多 WAN，旁路由自动回退到 LAN，也可手动指定接口。"
+
+msgctxt "maofan"
+msgid "Detect automatically (default)"
+msgstr "自动识别（默认）"
+
+msgctxt "maofan"
+msgid "Device"
+msgstr "设备"
+
+msgctxt "maofan"
+msgid "Device and server connections"
+msgstr "设备与服务器连接关系图"
+
+msgctxt "maofan"
+msgid "Device connections"
+msgstr "查看该设备连接"
+
+msgctxt "maofan"
+msgid "Device connections ("
+msgstr "查看该设备连接 ("
+
+msgctxt "maofan"
+msgid "Device details"
+msgstr "终端详情"
+
+msgctxt "maofan"
+msgid "Device icon"
+msgstr "设备图标"
+
+msgctxt "maofan"
+msgid "Device name"
+msgstr "按设备名称"
+
+msgctxt "maofan"
+msgid "Disconnected"
+msgstr "未连接"
+
+msgctxt "maofan"
+msgid "Dismiss"
+msgstr "关闭提示"
+
+msgctxt "maofan"
+msgid "Dismiss for this session"
+msgstr "本次会话不再提示"
+
+msgctxt "maofan"
+msgid "Download"
+msgstr "下载"
+
+msgctxt "maofan"
+msgid "Download backup"
+msgstr "下载备份"
+
+msgctxt "maofan"
+msgid "Download rate"
+msgstr "下载速率"
+
+msgctxt "maofan"
+msgid "Dual core"
+msgstr "双核"
+
+msgctxt "maofan"
+msgid "Dynamic DHCP lease"
+msgstr "DHCP 动态分配"
+
+msgctxt "maofan"
+msgid "Edit name, access type and icon"
+msgstr "编辑名称、接入方式与图标"
+
+msgctxt "maofan"
+msgid "Eight cores"
+msgstr "八核"
+
+msgctxt "maofan"
+msgid "Encrypted"
+msgstr "已加密"
+
+msgctxt "maofan"
+msgid "Enter your password"
+msgstr "请输入管理密码"
+
+msgctxt "maofan"
+msgid "Established"
+msgstr "已建立"
+
+msgctxt "maofan"
+msgid "Every"
+msgstr "每"
+
+msgctxt "maofan"
+msgid "Excellent"
+msgstr "极佳"
+
+msgctxt "maofan"
+msgid "Expand sidebar"
+msgstr "展开侧边栏"
+
+msgctxt "maofan"
+msgid "Export failed"
+msgstr "导出失败"
+
+msgctxt "maofan"
+msgid "Export failed:"
+msgstr "导出失败："
+
+msgctxt "maofan"
+msgid "Export is unavailable"
+msgstr "当前后端暂不支持导出"
+
+msgctxt "maofan"
+msgid "Exported settings and"
+msgstr "已导出主题配置与"
+
+msgctxt "maofan"
+msgid "External subnet"
+msgstr "外网网段"
+
+msgctxt "maofan"
+msgid "Failed to load connections:"
+msgstr "读取连接失败："
+
+msgctxt "maofan"
+msgid "Fair"
+msgstr "一般"
+
+msgctxt "maofan"
+msgid "Fake-IP subnet"
+msgstr "Fake-IP 网段"
+
+msgctxt "maofan"
+msgid "File too large (64 KB maximum)"
+msgstr "备份文件过大（上限 64 KB）"
+
+msgctxt "maofan"
+msgid "Filter"
+msgstr "筛选"
+
+msgctxt "maofan"
+msgid "Filter by device"
+msgstr "按终端筛选连接"
+
+msgctxt "maofan"
+msgid "Filter:"
+msgstr "仅看："
+
+msgctxt "maofan"
+msgid "Firewall"
+msgstr "防火墙"
+
+msgctxt "maofan"
+msgid "Flow offload"
+msgstr "流量卸载"
+
+msgctxt "maofan"
+msgid "Free"
+msgstr "剩余"
+
+msgctxt "maofan"
+msgid "Full duplex"
+msgstr "全双工"
+
+msgctxt "maofan"
+msgid "Gateway latency"
+msgstr "网关延迟"
+
+msgctxt "maofan"
+msgid "Gathering traffic samples…"
+msgstr "趋势数据积累中…"
+
+msgctxt "maofan"
+msgid "GitHub project"
+msgstr "GitHub 项目主页"
+
+msgctxt "maofan"
+msgid "Good"
+msgstr "良好"
+
+msgctxt "maofan"
+msgid "Graph"
+msgstr "关系图"
+
+msgctxt "maofan"
+msgid "Group destinations by"
+msgstr "目标聚合"
+
+msgctxt "maofan"
+msgid "HW configured"
+msgstr "硬件已配置"
+
+msgctxt "maofan"
+msgid "HW flow seen"
+msgstr "观察到硬件会话"
+
+msgctxt "maofan"
+msgid "Half duplex"
+msgstr "半双工"
+
+msgctxt "maofan"
+msgid "Hidden %d"
+msgstr "折叠 %d 个"
+
+msgctxt "maofan"
+msgid "Hide password"
+msgstr "隐藏密码"
+
+msgctxt "maofan"
+msgid "History"
+msgstr "历史记录"
+
+msgctxt "maofan"
+msgid "Hourly download and upload totals today"
+msgstr "今日全家庭每小时上下行流量"
+
+msgctxt "maofan"
+msgid "ICMP / other"
+msgstr "ICMP / 其他"
+
+msgctxt "maofan"
+msgid "ICMP round trip to gateway %s"
+msgstr "路由器到默认网关 %s 的 ICMP 往返延迟"
+
+msgctxt "maofan"
+msgid "IP:port"
+msgstr "IP:端口"
+
+msgctxt "maofan"
+msgid "IPv4 disconnected"
+msgstr "IPv4 未连接"
+
+msgctxt "maofan"
+msgid "IPv4 full-cone NAT configuration"
+msgstr "IPv4 全锥形 NAT 配置"
+
+msgctxt "maofan"
+msgid "IPv6 address"
+msgstr "IPv6 地址"
+
+msgctxt "maofan"
+msgid "Idle"
+msgstr "暂时静默"
+
+msgctxt "maofan"
+msgid "Import failed"
+msgstr "导入失败"
+
+msgctxt "maofan"
+msgid "Import failed:"
+msgstr "导入失败："
+
+msgctxt "maofan"
+msgid "Import is unavailable"
+msgstr "当前后端暂不支持导入"
+
+msgctxt "maofan"
+msgid "Include LAN"
+msgstr "含内网"
+
+msgctxt "maofan"
+msgid "Include LAN connections"
+msgstr "切换到「含内网」"
+
+msgctxt "maofan"
+msgid "Inconclusive"
+msgstr "无法完整判定"
+
+msgctxt "maofan"
+msgid "Interface"
+msgstr "接口"
+
+msgctxt "maofan"
+msgid "Interfaces"
+msgstr "网络接口"
+
+msgctxt "maofan"
+msgid "Internet only"
+msgstr "仅外网"
+
+msgctxt "maofan"
+msgid "Invalid MAC address"
+msgstr "MAC 地址格式不正确"
+
+msgctxt "maofan"
+msgid "Invalid import request"
+msgstr "无效的导入请求"
+
+msgctxt "maofan"
+msgid "Invalid interface name"
+msgstr "接口名称不合法"
+
+msgctxt "maofan"
+msgid "Invalid request format"
+msgstr "请求格式无效"
+
+msgctxt "maofan"
+msgid "Invalid request parameters"
+msgstr "请求参数无效"
+
+msgctxt "maofan"
+msgid "Just disconnected"
+msgstr "刚刚离线"
+
+msgctxt "maofan"
+msgid "Just now"
+msgstr "刚刚"
+
+msgctxt "maofan"
+msgid "LAN access"
+msgstr "LAN 接入"
+
+msgctxt "maofan"
+msgid "LAN connected"
+msgstr "LAN 已连接"
+
+msgctxt "maofan"
+msgid "LAN devices ·"
+msgstr "局域网终端 ·"
+
+msgctxt "maofan"
+msgid "LAN disconnected"
+msgstr "LAN 未连接"
+
+msgctxt "maofan"
+msgid "LAN host"
+msgstr "内网主机"
+
+msgctxt "maofan"
+msgid "LAN subnet"
+msgstr "内网网段"
+
+msgctxt "maofan"
+msgid "LAN uplink"
+msgstr "旁路由"
+
+msgctxt "maofan"
+msgid "LAN uplink online"
+msgstr "旁路由 · 已联网"
+
+msgctxt "maofan"
+msgid "LAN uplink ·"
+msgstr "旁路由：经 LAN 口接入上游网络 ·"
+
+msgctxt "maofan"
+msgid "Laptop"
+msgstr "笔记本"
+
+msgctxt "maofan"
+msgid "Last"
+msgstr "最近"
+
+msgctxt "maofan"
+msgid "Last 7 days"
+msgstr "7 天共"
+
+msgctxt "maofan"
+msgid "Last access"
+msgstr "上次接入"
+
+msgctxt "maofan"
+msgid "Last access:"
+msgstr "上次接入："
+
+msgctxt "maofan"
+msgid "Last seen"
+msgstr "最后在线"
+
+msgctxt "maofan"
+msgid "Last seen:"
+msgstr "最后在线："
+
+msgctxt "maofan"
+msgid "Leave empty to use the firmware name"
+msgstr "留空自动读取系统固件名（如 OpenWrt / ImmortalWrt）"
+
+msgctxt "maofan"
+msgid "Light"
+msgstr "浅色"
+
+msgctxt "maofan"
+msgid "Light mode"
+msgstr "浅色模式"
+
+msgctxt "maofan"
+msgid "Line weight"
+msgstr "连线粗细"
+
+msgctxt "maofan"
+msgid "Link quality"
+msgstr "连接质量"
+
+msgctxt "maofan"
+msgid "List"
+msgstr "连接列表"
+
+msgctxt "maofan"
+msgid "Live connections"
+msgstr "实时连接监控"
+
+msgctxt "maofan"
+msgid "Live trend"
+msgstr "实时趋势"
+
+msgctxt "maofan"
+msgid "Loading live connections…"
+msgstr "正在读取实时连接…"
+
+msgctxt "maofan"
+msgid "Loading router data…"
+msgstr "正在读取路由器数据…"
+
+msgctxt "maofan"
+msgid "Local images (/www/luci-static/maofan/background/)"
+msgstr "本地目录轮播（/www/luci-static/maofan/background/）"
+
+msgctxt "maofan"
+msgid "Login"
+msgstr "登录"
+
+msgctxt "maofan"
+msgid "Login background"
+msgstr "登录页壁纸模式"
+
+msgctxt "maofan"
+msgid "Logout"
+msgstr "退出"
+
+msgctxt "maofan"
+msgid "Manage ›"
+msgstr "管理 ›"
+
+msgctxt "maofan"
+msgid "MaoFan"
+msgstr "猫点饭"
+
+msgctxt "maofan"
+msgid "MaoFan on GitHub"
+msgstr "查看 MaoFan 主题 GitHub 项目主页"
+
+msgctxt "maofan"
+msgid "MaoFan theme"
+msgstr "猫点饭主题"
+
+msgctxt "maofan"
+msgid "MaoFan theme and dashboard"
+msgstr "MaoFan 主题与仪表盘设置"
+
+msgctxt "maofan"
+msgid "Matched"
+msgstr "匹配"
+
+msgctxt "maofan"
+msgid "Mbps · Negotiated"
+msgstr "Mbps · 物理协商"
+
+msgctxt "maofan"
+msgid "Memory"
+msgstr "内存"
+
+msgctxt "maofan"
+msgid "Menu"
+msgstr "菜单"
+
+msgctxt "maofan"
+msgid "Missing MAC address"
+msgstr "缺少有效的 MAC 地址"
+
+msgctxt "maofan"
+msgid "Missing devices or settings in the JSON file"
+msgstr "JSON 缺少 devices 或 settings 字段"
+
+msgctxt "maofan"
+msgid "Monitored uplink"
+msgstr "监控上联接口"
+
+msgctxt "maofan"
+msgid "Monthly download"
+msgstr "本月下载"
+
+msgctxt "maofan"
+msgid "Monthly total"
+msgstr "本月总计"
+
+msgctxt "maofan"
+msgid "Monthly upload"
+msgstr "本月上传"
+
+msgctxt "maofan"
+msgid "NAT type"
+msgstr "NAT 类型"
+
+msgctxt "maofan"
+msgid "NAT1 · Full cone"
+msgstr "NAT1 · 全锥形"
+
+msgctxt "maofan"
+msgid "NAT2 · Restricted cone"
+msgstr "NAT2 · 受限锥形"
+
+msgctxt "maofan"
+msgid "NAT3 · Port restricted"
+msgstr "NAT3 · 端口受限"
+
+msgctxt "maofan"
+msgid "NAT4 · Symmetric"
+msgstr "NAT4 · 对称形"
+
+msgctxt "maofan"
+msgid "Name"
+msgstr "按名称"
+
+msgctxt "maofan"
+msgid "Name (default:"
+msgstr "输入名称（留空恢复："
+
+msgctxt "maofan"
+msgid "Navigation"
+msgstr "导航栏位置"
+
+msgctxt "maofan"
+msgid "Negotiated rate"
+msgstr "物理协商速率"
+
+msgctxt "maofan"
+msgid "Network access will be interrupted. Reboot now?"
+msgstr "重启期间网络会暂时断开，确定继续吗？"
+
+msgctxt "maofan"
+msgid "Network information"
+msgstr "网络信息"
+
+msgctxt "maofan"
+msgid "Next image"
+msgstr "换一张"
+
+msgctxt "maofan"
+msgid "No DHCP lease"
+msgstr "无 DHCP 租约"
+
+msgctxt "maofan"
+msgid "No active connections match these filters"
+msgstr "当前筛选条件下没有活跃连接"
+
+msgctxt "maofan"
+msgid "No active lease"
+msgstr "无活跃租约"
+
+msgctxt "maofan"
+msgid "No address"
+msgstr "未获取地址"
+
+msgctxt "maofan"
+msgid "No connection"
+msgstr "未联网"
+
+msgctxt "maofan"
+msgid "No devices connected"
+msgstr "未插入设备"
+
+msgctxt "maofan"
+msgid "No devices detected"
+msgstr "暂无已发现设备"
+
+msgctxt "maofan"
+msgid "No devices found"
+msgstr "0 台已发现设备"
+
+msgctxt "maofan"
+msgid "No encryption"
+msgstr "无加密"
+
+msgctxt "maofan"
+msgid "No hardware-offloaded flows observed"
+msgstr "当前未观察到硬件卸载会话"
+
+msgctxt "maofan"
+msgid "No matching connections to display"
+msgstr "当前筛选条件下没有可展示的连接关系"
+
+msgctxt "maofan"
+msgid "No offline clients"
+msgstr "暂无离线客户端记录"
+
+msgctxt "maofan"
+msgid "No online clients"
+msgstr "暂无在线客户端"
+
+msgctxt "maofan"
+msgid "No online clients on this wireless network"
+msgstr "该无线网络下暂无在线设备"
+
+msgctxt "maofan"
+msgid "No temperature sensor"
+msgstr "此设备未提供温度"
+
+msgctxt "maofan"
+msgid "Noise"
+msgstr "底噪"
+
+msgctxt "maofan"
+msgid "Not configured"
+msgstr "未配置"
+
+msgctxt "maofan"
+msgid "Not run"
+msgstr "待检测"
+
+msgctxt "maofan"
+msgid "Not tested"
+msgstr "尚未检测"
+
+msgctxt "maofan"
+msgid "Offline"
+msgstr "离线"
+
+msgctxt "maofan"
+msgid "Offline 0"
+msgstr "离线 0"
+
+msgctxt "maofan"
+msgid "Offline device"
+msgstr "离线终端"
+
+msgctxt "maofan"
+msgid "Offline status"
+msgstr "离线状态"
+
+msgctxt "maofan"
+msgid "Offloaded ×"
+msgstr "加速 ×"
+
+msgctxt "maofan"
+msgid "Offloading may affect per-device rates and totals. Statistics are kept in RAM until reboot."
+msgstr "流量卸载可能使设备速率和流量统计不完整。统计保存在内存中，重启后清空。"
+
+msgctxt "maofan"
+msgid "Online"
+msgstr "在线"
+
+msgctxt "maofan"
+msgid "Online 0"
+msgstr "在线 0"
+
+msgctxt "maofan"
+msgid "Online test required"
+msgstr "需在线检测"
+
+msgctxt "maofan"
+msgid "Original hostname"
+msgstr "原始主机名"
+
+msgctxt "maofan"
+msgid "Other protocols"
+msgstr "其他协议"
+
+msgctxt "maofan"
+msgid "PPPoE"
+msgstr "PPPoE 拨号"
+
+msgctxt "maofan"
+msgid "Pause"
+msgstr "暂停刷新"
+
+msgctxt "maofan"
+msgid "Per-device traffic needs nlbwmon or kernel connection tracking counters."
+msgstr "暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。"
+
+msgctxt "maofan"
+msgid "Phone"
+msgstr "手机"
+
+msgctxt "maofan"
+msgid "Physical ports"
+msgstr "物理接口"
+
+msgctxt "maofan"
+msgid "Possible upstream NAT"
+msgstr "上游可能还有一层 NAT"
+
+msgctxt "maofan"
+msgid "Prefix copied ✓"
+msgstr "已复制前缀 ✓"
+
+msgctxt "maofan"
+msgid "Printer"
+msgstr "打印机"
+
+msgctxt "maofan"
+msgid "Protocol"
+msgstr "协议"
+
+msgctxt "maofan"
+msgid "Protocol:"
+msgstr "上网方式："
+
+msgctxt "maofan"
+msgid "Public IP"
+msgstr "公网直连"
+
+msgctxt "maofan"
+msgid "Public IPv4"
+msgstr "公网 IPv4"
+
+msgctxt "maofan"
+msgid "Public IPv4 detected"
+msgstr "拥有公网 IPv4"
+
+msgctxt "maofan"
+msgid "Public IPv4 not tested"
+msgstr "尚未检测公网 IPv4"
+
+msgctxt "maofan"
+msgid "Quad core"
+msgstr "四核"
+
+msgctxt "maofan"
+msgid "Radio temperature"
+msgstr "无线射频芯片温度"
+
+msgctxt "maofan"
+msgid "Random background"
+msgstr "随机切换背景壁纸"
+
+msgctxt "maofan"
+msgid "Rate"
+msgstr "按速率"
+
+msgctxt "maofan"
+msgid "Rates are estimated over 30 seconds and can be affected by offloading."
+msgstr "速率按 30 秒周期估算，受硬件加速影响"
+
+msgctxt "maofan"
+msgid "Rearrange nodes"
+msgstr "重新排序节点"
+
+msgctxt "maofan"
+msgid "Reboot"
+msgstr "重启路由器"
+
+msgctxt "maofan"
+msgid "Reboot failed:"
+msgstr "重启失败："
+
+msgctxt "maofan"
+msgid "Recent device traffic"
+msgstr "设备近期流量趋势"
+
+msgctxt "maofan"
+msgid "Recently online"
+msgstr "近期曾在线"
+
+msgctxt "maofan"
+msgid "Refresh"
+msgstr "刷新"
+
+msgctxt "maofan"
+msgid "Refresh failed:"
+msgstr "数据更新失败："
+
+msgctxt "maofan"
+msgid "Remote"
+msgstr "远程"
+
+msgctxt "maofan"
+msgid "Reset to defaults"
+msgstr "恢复默认"
+
+msgctxt "maofan"
+msgid "Restore from backup"
+msgstr "从备份恢复"
+
+msgctxt "maofan"
+msgid "Restored"
+msgstr "导入成功：已恢复"
+
+msgctxt "maofan"
+msgid "Result expired. Run the test again."
+msgstr "检测结果已过期，请重新检测"
+
+msgctxt "maofan"
+msgid "Resume"
+msgstr "继续刷新"
+
+msgctxt "maofan"
+msgid "Router / AP"
+msgstr "路由/AP"
+
+msgctxt "maofan"
+msgid "Router login"
+msgstr "路由器管理登录"
+
+msgctxt "maofan"
+msgid "SFE configured"
+msgstr "已配置 SFE"
+
+msgctxt "maofan"
+msgid "SW configured"
+msgstr "软件已配置"
+
+msgctxt "maofan"
+msgid "Save"
+msgstr "保存"
+
+msgctxt "maofan"
+msgid "Save & Apply"
+msgstr "保存并应用"
+
+msgctxt "maofan"
+msgid "Save failed"
+msgstr "保存失败"
+
+msgctxt "maofan"
+msgid "Save failed:"
+msgstr "保存失败："
+
+msgctxt "maofan"
+msgid "Saving…"
+msgstr "保存中…"
+
+msgctxt "maofan"
+msgid "Scope"
+msgstr "统计范围"
+
+msgctxt "maofan"
+msgid "Search by device, IP or port…"
+msgstr "搜索设备名、IP 或端口…"
+
+msgctxt "maofan"
+msgid "Select up to eight interfaces"
+msgstr "监控接口数量不能超过 8 个"
+
+msgctxt "maofan"
+msgid "Test active uplinks using STUN server %s?"
+msgstr "使用 STUN 服务器 %s 检测在线上联的 NAT 类型？"
+
+msgctxt "maofan"
+msgid "Settings applied"
+msgstr "已保存并生效"
+
+msgctxt "maofan"
+msgid "Shortcuts"
+msgstr "常用入口"
+
+msgctxt "maofan"
+msgid "Show all"
+msgstr "展开全部"
+
+msgctxt "maofan"
+msgid "Show all devices"
+msgstr "点击清除当前设备筛选，恢复查看全部设备"
+
+msgctxt "maofan"
+msgid "Show all online devices"
+msgstr "点击取消筛选，显示全部在线设备"
+
+msgctxt "maofan"
+msgid "Show clients on"
+msgstr "点击查看连接在"
+
+msgctxt "maofan"
+msgid "Show less"
+msgstr "收起列表"
+
+msgctxt "maofan"
+msgid "Show or hide password"
+msgstr "显示或隐藏密码"
+
+msgctxt "maofan"
+msgid "Show password"
+msgstr "显示密码"
+
+msgctxt "maofan"
+msgid "Showing"
+msgstr "共显示"
+
+msgctxt "maofan"
+msgid "Showing clients on"
+msgstr "当前仅显示连入"
+
+msgctxt "maofan"
+msgid "Sidebar (default, collapsible)"
+msgstr "左侧边栏（默认，支持 68px 折叠图标栏）"
+
+msgctxt "maofan"
+msgid "Signal strength"
+msgstr "信号强度"
+
+msgctxt "maofan"
+msgid "Single core"
+msgstr "单核"
+
+msgctxt "maofan"
+msgid "Six cores"
+msgstr "六核"
+
+msgctxt "maofan"
+msgid "Sixteen cores"
+msgstr "十六核"
+
+msgctxt "maofan"
+msgid "Smart home"
+msgstr "智能家居"
+
+msgctxt "maofan"
+msgid "Software"
+msgstr "软件包"
+
+msgctxt "maofan"
+msgid "Some WANs online ("
+msgstr "WAN 部分在线（"
+
+msgctxt "maofan"
+msgid "Sort clients"
+msgstr "切换客户端排序方式"
+
+msgctxt "maofan"
+msgid "Source device"
+msgstr "来源终端"
+
+msgctxt "maofan"
+msgid "Speaker"
+msgstr "音箱"
+
+msgctxt "maofan"
+msgid "Stacked (aligned with CPU, memory and storage)"
+msgstr "纵向对齐（与 CPU / 内存 / 存储等宽对齐）"
+
+msgctxt "maofan"
+msgid "State"
+msgstr "状态"
+
+msgctxt "maofan"
+msgid "Static DHCP lease"
+msgstr "DHCP 静态绑定"
+
+msgctxt "maofan"
+msgid "Static IP"
+msgstr "静态 IP"
+
+msgctxt "maofan"
+msgid "Static address / unknown"
+msgstr "静态地址 / 未知"
+
+msgctxt "maofan"
+msgid "Static lease"
+msgstr "静态绑定"
+
+msgctxt "maofan"
+msgid "Static lease configured"
+msgstr "已配置静态绑定"
+
+msgctxt "maofan"
+msgid "Status"
+msgstr "状态"
+
+msgctxt "maofan"
+msgid "Storage"
+msgstr "存储"
+
+msgctxt "maofan"
+msgid "System log"
+msgstr "系统日志"
+
+msgctxt "maofan"
+msgid "System status"
+msgstr "路由器状态"
+
+msgctxt "maofan"
+msgid "TCP congestion control algorithm"
+msgstr "TCP 拥塞控制算法"
+
+msgctxt "maofan"
+msgid "TCP connections"
+msgstr "TCP 连接"
+
+msgctxt "maofan"
+msgid "TV"
+msgstr "电视"
+
+msgctxt "maofan"
+msgid "Tablet"
+msgstr "平板"
+
+msgctxt "maofan"
+msgid "Temperature"
+msgstr "温度"
+
+msgctxt "maofan"
+msgid "Temperature layout"
+msgstr "温度显示方式"
+
+msgctxt "maofan"
+msgid "Test"
+msgstr "检测"
+
+msgctxt "maofan"
+msgid "Test NAT using an external STUN server"
+msgstr "通过外部 STUN 服务器检测 NAT 类型"
+
+msgctxt "maofan"
+msgid "Test expired"
+msgstr "检测已过期"
+
+msgctxt "maofan"
+msgid "Testing"
+msgstr "检测中"
+
+msgctxt "maofan"
+msgid "Testing…"
+msgstr "检测中…"
+
+msgctxt "maofan"
+msgid "This month"
+msgstr "本月"
+
+msgctxt "maofan"
+msgid "This router"
+msgstr "路由器自身"
+
+msgctxt "maofan"
+msgid "Timeout"
+msgstr "超时"
+
+msgctxt "maofan"
+msgid "Today"
+msgstr "今日"
+
+msgctxt "maofan"
+msgid "Today ·"
+msgstr "今日 ·"
+
+msgctxt "maofan"
+msgid "Top navigation (full page width on desktop)"
+msgstr "顶部导航栏（桌面端横排菜单，正文全宽展示）"
+
+msgctxt "maofan"
+msgid "Total"
+msgstr "全家合计"
+
+msgctxt "maofan"
+msgid "Total traffic"
+msgstr "按累计流量"
+
+msgctxt "maofan"
+msgid "Total —"
+msgstr "共 — 条"
+
+msgctxt "maofan"
+msgid "Traffic"
+msgstr "流量"
+
+msgctxt "maofan"
+msgid "Traffic statistics"
+msgstr "流量与统计"
+
+msgctxt "maofan"
+msgid "Traffic today"
+msgstr "今日流量"
+
+msgctxt "maofan"
+msgid "Try another protocol, filter or search"
+msgstr "可调整协议、筛选条件或搜索词"
+
+msgctxt "maofan"
+msgid "Twelve cores"
+msgstr "十二核"
+
+msgctxt "maofan"
+msgid "Two columns (default)"
+msgstr "双列并排（默认，紧凑单行）"
+
+msgctxt "maofan"
+msgid "UDP connections"
+msgstr "UDP 连接"
+
+msgctxt "maofan"
+msgid "USB devices"
+msgstr "USB 设备"
+
+msgctxt "maofan"
+msgid "Unknown"
+msgstr "未检测"
+
+msgctxt "maofan"
+msgid "Unknown operation"
+msgstr "未知操作"
+
+msgctxt "maofan"
+msgid "Unknown protocol"
+msgstr "未知协议"
+
+msgctxt "maofan"
+msgid "Uplink"
+msgstr "上游"
+
+msgctxt "maofan"
+msgid "Uplink details"
+msgstr "上网信息"
+
+msgctxt "maofan"
+msgid "Upload"
+msgstr "上传"
+
+msgctxt "maofan"
+msgid "Upload rate"
+msgstr "上传速率"
+
+msgctxt "maofan"
+msgid "Upstream NAT"
+msgstr "上游 NAT"
+
+msgctxt "maofan"
+msgid "Uptime"
+msgstr "已运行"
+
+msgctxt "maofan"
+msgid "Uptime —"
+msgstr "已运行 —"
+
+msgctxt "maofan"
+msgid "Use this JSON file to restore custom device names, icons, access types, theme and dashboard settings."
+msgstr "备份自定义设备名称、图标、接入方式，以及已保存的主题和仪表盘设置。重装或换路由器后，可用此 JSON 文件恢复。"
+
+msgctxt "maofan"
+msgid "Used"
+msgstr "已用"
+
+msgctxt "maofan"
+msgid "Valid lease"
+msgstr "租约有效"
+
+msgctxt "maofan"
+msgid "View all"
+msgstr "查看全部"
+
+msgctxt "maofan"
+msgid "View live connections"
+msgstr "点击查看实时连接明细"
+
+msgctxt "maofan"
+msgid "WAN disconnected"
+msgstr "WAN 未连接"
+
+msgctxt "maofan"
+msgid "WAN port"
+msgstr "WAN 口"
+
+msgctxt "maofan"
+msgid "WAN receive rate"
+msgstr "WAN 实际接收速率"
+
+msgctxt "maofan"
+msgid "WAN transmit rate"
+msgstr "WAN 实际发送速率"
+
+msgctxt "maofan"
+msgid "WANs online ("
+msgstr "多 WAN 正常（"
+
+msgctxt "maofan"
+msgid "Weak"
+msgstr "较弱"
+
+msgctxt "maofan"
+msgid "Wi-Fi"
+msgstr "无线网络"
+
+msgctxt "maofan"
+msgid "Wi-Fi (AP / Mesh)"
+msgstr "Wi-Fi（无线 AP / Mesh）"
+
+msgctxt "maofan"
+msgid "Wi-Fi radio"
+msgstr "Wi-Fi 射频"
+
+msgctxt "maofan"
+msgid "Wi-Fi signal"
+msgstr "无线信号"
+
+msgctxt "maofan"
+msgid "Width = connections"
+msgstr "线宽=连接数"
+
+msgctxt "maofan"
+msgid "Width = rate"
+msgstr "线宽=速率"
+
+msgctxt "maofan"
+msgid "Width = traffic"
+msgstr "线宽=流量"
+
+msgctxt "maofan"
+msgid "Wired"
+msgstr "有线"
+
+msgctxt "maofan"
+msgid "Wired / unknown"
+msgstr "有线／待识别"
+
+msgctxt "maofan"
+msgid "Wired access"
+msgstr "有线接入"
+
+msgctxt "maofan"
+msgid "Wireless access"
+msgstr "Wi-Fi 接入"
+
+msgctxt "maofan"
+msgid "Wireless quality"
+msgstr "无线连接质量"
+
+msgctxt "maofan"
+msgid "Wireless signal"
+msgstr "无线信号强度"
+
+msgctxt "maofan"
+msgid "Wireless standard"
+msgstr "无线规格"
+
+msgctxt "maofan"
+msgid "Wireless uplink ›"
+msgstr "无线上联 ›"
+
+msgctxt "maofan"
+msgid "Yesterday"
+msgstr "昨天"
+
+msgctxt "maofan"
+msgid "active devices ("
+msgstr "台活跃终端（共"
+
+msgctxt "maofan"
+msgid "and theme settings"
+msgstr "及主题配置"
+
+msgctxt "maofan"
+msgid "clients"
+msgstr "台终端"
+
+msgctxt "maofan"
+msgid "clients online"
+msgstr "台在线客户端"
+
+msgctxt "maofan"
+msgid "clients ›"
+msgstr "台 ›"
+
+msgctxt "maofan"
+msgid "clients →"
+msgstr "台终端 →"
+
+msgctxt "maofan"
+msgid "connections"
+msgstr "条连接"
+
+msgctxt "maofan"
+msgid "connections)"
+msgstr "条连接）"
+
+msgctxt "maofan"
+msgid "cores"
+msgstr "核"
+
+msgctxt "maofan"
+msgid "custom device records"
+msgstr "条自定义设备记录"
+
+msgctxt "maofan"
+msgid "d"
+msgstr "天"
+
+msgctxt "maofan"
+msgid "days ago ·"
+msgstr "天前 ·"
+
+msgctxt "maofan"
+msgid "destinations"
+msgstr "个目标"
+
+msgctxt "maofan"
+msgid "devices"
+msgstr "台设备"
+
+msgctxt "maofan"
+msgid "e.g. wan1,wan2 or the interface associated with eth0"
+msgstr "例如：wan1,wan2 或 eth0 对应接口名"
+
+msgctxt "maofan"
+msgid "flows"
+msgstr "条"
+
+msgctxt "maofan"
+msgid "flows (TCP"
+msgstr "条 (TCP"
+
+msgctxt "maofan"
+msgid "flows, showing first"
+msgstr "条，显示前"
+
+msgctxt "maofan"
+msgid "h"
+msgstr "小时"
+
+msgctxt "maofan"
+msgid "h ago"
+msgstr "小时前"
+
+msgctxt "maofan"
+msgid "h ago ·"
+msgstr "小时前 ·"
+
+msgctxt "maofan"
+msgid "lan (force LAN uplink)"
+msgstr "lan（强制旁路由模式）"
+
+msgctxt "maofan"
+msgid "matching connections"
+msgstr "条匹配连接"
+
+msgctxt "maofan"
+msgid "min"
+msgstr "分钟"
+
+msgctxt "maofan"
+msgid "min ago"
+msgstr "分钟前"
+
+msgctxt "maofan"
+msgid "min ago ·"
+msgstr "分钟前 ·"
+
+msgctxt "maofan"
+msgid "min of traffic"
+msgstr "分钟上下行流量曲线"
+
+msgctxt "maofan"
+msgid "offline"
+msgstr "离线"
+
+msgctxt "maofan"
+msgid "offline)"
+msgstr "离线）"
+
+msgctxt "maofan"
+msgid "receive rate"
+msgstr "实际接收速率"
+
+msgctxt "maofan"
+msgid "seconds"
+msgstr "秒自动刷新"
+
+msgctxt "maofan"
+msgid "to follow the system)"
+msgstr "恢复跟随系统）"
+
+msgctxt "maofan"
+msgid "transmit rate"
+msgstr "实际发送速率"
+
+msgctxt "maofan"
+msgid "· Click to highlight, click again for details"
+msgstr "· 单击高亮 / 再点看详情"
+
+msgctxt "maofan"
+msgid "· Closing"
+msgstr "· 等待关闭"
+
+msgctxt "maofan"
+msgid "· Collecting initial rates…"
+msgstr "· 正在采集首轮速率…"
+
+msgctxt "maofan"
+msgid "· Free"
+msgstr "· 剩余"
+
+msgctxt "maofan"
+msgid "· Kernel counters disabled, showing connection counts"
+msgstr "· 内核未开启字节统计，按连接数展示"
+
+msgctxt "maofan"
+msgid "· LAN included"
+msgstr "· 已含内网"
+
+msgctxt "maofan"
+msgid "· Signal"
+msgstr "· 信号"
+
+msgctxt "maofan"
+msgid "· Total"
+msgstr "· 总计"
+
+msgctxt "maofan"
+msgid "↑ Upload"
+msgstr "↑ 当前上传"
+
+msgctxt "maofan"
+msgid "↓ Download"
+msgstr "↓ 当前下载"
+
+msgctxt "maofan"
+msgid "● Active"
+msgstr "● 活跃在线"
+
+msgctxt "maofan"
+msgid "● Idle"
+msgstr "● 休眠待机"
+
+msgctxt "maofan"
+msgid "● Offline"
+msgstr "● 已离线"
+
+msgctxt "maofan"
+msgid "Online clients: %d"
+msgstr "在线客户端 %d"
+
+msgctxt "maofan"
+msgid "Traffic (%s)"
+msgstr "流量（%s）"
+
+msgctxt "maofan"
+msgid "Temp."
+msgstr "温度"
+
+msgctxt "maofan"
+msgid "Download (%s)"
+msgstr "下载（%s）"
+
+msgctxt "maofan"
+msgid "Upload (%s)"
+msgstr "上传（%s）"
+
+msgctxt "maofan"
+msgid "Total (%s)"
+msgstr "总计（%s）"

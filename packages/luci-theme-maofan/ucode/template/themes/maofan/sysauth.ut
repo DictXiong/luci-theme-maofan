@@ -9,43 +9,17 @@
 	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
 	const model = striptags(boardinfo.model ?? '');
 	let custom_brand = uci.get('maofan', 'main', 'brand_title');
-	const brand_title = striptags((type(custom_brand) == 'string' && length(trim(custom_brand))) ? trim(custom_brand) : (version.distname ?? 'OpenWrt'));
+	const brand_title = striptags((type(custom_brand) == 'string' && length(trim(custom_brand))) ? trim(custom_brand) : replace(version.distname ?? 'OpenWrt', / for .+$/, ''));
 
-	// Three-layer wallpaper pool:
-	// 1) Local custom folder: /www/luci-static/maofan/background/*.{jpg,jpeg,png,webp}
-	// 2) Online pool: UCI custom URL or RAM-cached official cn.bing.com 8-day scenic list
-	// 3) Zero-footprint built-in CSS ambient gradients (instant paint + 100% offline fallback)
-	const wp_mode = lc(trim(uci.get('maofan', 'main', 'wallpaper_mode') ?? 'bing'));
-	const wp_custom_url = trim(uci.get('maofan', 'main', 'wallpaper_url') ?? '');
+	const wp_mode = lc(trim(uci.get('maofan', 'main', 'wallpaper_mode') ?? 'gradient'));
 	let wallpapers = [];
 
-	if (wp_mode != 'gradient') {
+	if (wp_mode == 'local') {
 		const bg_dir = '/www' + media + '/background';
 		if (fs.access(bg_dir)) {
 			for (let f in (fs.lsdir(bg_dir) ?? [])) {
 				if (match(lc(f), /\.(jpg|jpeg|png|webp)$/))
-					push(wallpapers, { url: media + '/background/' + f, title: f, local: true });
-			}
-		}
-
-		if (!length(wallpapers) && wp_mode == 'custom' && match(wp_custom_url, /^https?:\/\//)) {
-			push(wallpapers, { url: wp_custom_url, title: '自定义壁纸', dynamic: true });
-		} else if (!length(wallpapers) && wp_mode != 'local') {
-			let raw_wp = fs.readfile('/tmp/maofan-wallpapers.json') ?? fs.readfile('/etc/maofan/wallpapers-cache.json');
-			if (raw_wp) {
-				try {
-					let parsed_wp = json(raw_wp);
-					if (type(parsed_wp?.items) == 'array') {
-						for (let item in parsed_wp.items) {
-							if (type(item?.url) == 'string' && match(item.url, /^https?:\/\//)) {
-								let entry = { url: item.url, title: type(item.title) == 'string' ? item.title : '' };
-								if (type(item.fallback) == 'string' && match(item.fallback, /^https?:\/\//))
-									entry.fallback = item.fallback;
-								push(wallpapers, entry);
-							}
-						}
-					}
-				} catch (e) {}
+					push(wallpapers, { url: media + '/background/' + f, title: f });
 			}
 		}
 	}
@@ -68,7 +42,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-		<title>{{ entityencode(brand_title, true) }} - 登录</title>
+		<title>{{ entityencode(brand_title, true) }} - {{ _('Login', 'maofan') }}</title>
 		<link rel="icon" href="{{ media }}/cat-logo.svg" type="image/svg+xml">
 		<script>
 			(function() {
@@ -79,7 +53,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/login.css?v=1.3.0-1">
+		<link rel="stylesheet" href="{{ media }}/login.css?v=1.3.0-2">
 	</head>
 	<body class="mf-login-body" data-gradient="0">
 		<div class="mf-login-bg" aria-hidden="true">
@@ -92,10 +66,10 @@
 		</div>
 
 		<main class="mf-login-stage">
-			<section class="mf-login-card" aria-label="路由器管理登录">
+			<section class="mf-login-card" aria-label="{{ _('Router login', 'maofan') }}">
 				<header class="mf-login-head">
 					<div class="mf-login-brand">
-						<div class="mf-login-wordmark" title="{{ entityencode(brand_title, true) }} · 猫点饭主题">
+						<div class="mf-login-wordmark" title="{{ entityencode(brand_title, true) }} · {{ _('MaoFan theme', 'maofan') }}">
 							<span class="mf-login-brand-name">{{ entityencode(brand_title, true) }}</span>
 							<span class="mf-login-pill" aria-hidden="true">
 								<img class="mf-login-cat" src="{{ media }}/cat-logo.svg" alt="">
@@ -105,11 +79,11 @@
 							<div class="mf-login-model">{{ entityencode(model, true) }}</div>
 						{% endif %}
 					</div>
-					<div id="mf-login-mode" class="mf-mode-switch" role="group" aria-label="深浅模式切换">
-						<button type="button" class="mf-mode-btn" data-mode="light" title="浅色模式" aria-label="浅色模式">
+					<div id="mf-login-mode" class="mf-mode-switch" role="group" aria-label="{{ _('Color scheme', 'maofan') }}">
+						<button type="button" class="mf-mode-btn" data-mode="light" title="{{ _('Light mode', 'maofan') }}" aria-label="{{ _('Light mode', 'maofan') }}">
 							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
 						</button>
-						<button type="button" class="mf-mode-btn" data-mode="dark" title="深色模式" aria-label="深色模式">
+						<button type="button" class="mf-mode-btn" data-mode="dark" title="{{ _('Dark mode', 'maofan') }}" aria-label="{{ _('Dark mode', 'maofan') }}">
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
 						</button>
 					</div>
@@ -135,8 +109,8 @@
 						<label class="mf-field-label" for="luci_password">{{ _('Password') }}</label>
 						<div class="mf-input-box">
 							<svg class="mf-input-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
-							<input id="luci_password" class="mf-input" type="password" name="luci_password" autocomplete="current-password" placeholder="请输入管理密码">
-							<button type="button" id="mf-pwd-toggle" class="mf-pwd-toggle" aria-label="显示或隐藏密码" title="显示密码">
+							<input id="luci_password" class="mf-input" type="password" name="luci_password" autocomplete="current-password" placeholder="{{ _('Enter your password', 'maofan') }}">
+							<button type="button" id="mf-pwd-toggle" data-show="{{ _('Show password', 'maofan') }}" data-hide="{{ _('Hide password', 'maofan') }}" class="mf-pwd-toggle" aria-label="{{ _('Show or hide password', 'maofan') }}" title="{{ _('Show password', 'maofan') }}">
 								<svg class="ico-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
 								<svg class="ico-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M6.5 6.8C4 8.5 2 12 2 12s3.8 6.5 10 6.5c1.8 0 3.4-.5 4.9-1.2M14.2 5.7C18.5 6.7 22 12 22 12s-1.2 2.1-3.2 3.8"></path></svg>
 							</button>
@@ -152,10 +126,10 @@
 		</main>
 
 		<footer class="mf-login-bar">
-			<span class="mf-login-credit">Powered by LuCI · 猫点饭</span>
-			<button type="button" id="mf-bg-next" class="mf-bg-btn" title="随机切换背景壁纸">
+			<span class="mf-login-credit">Powered by LuCI · {{ _('MaoFan', 'maofan') }}</span>
+			<button type="button" id="mf-bg-next" data-next="{{ _('Random background', 'maofan') }}" class="mf-bg-btn" title="{{ _('Random background', 'maofan') }}">
 				<svg class="mf-bg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5"></path></svg>
-				<span>换一张</span>
+				<span>{{ _('Next image', 'maofan') }}</span>
 			</button>
 		</footer>
 
@@ -196,19 +170,18 @@
 						var show = pwd.type === 'password';
 						pwd.type = show ? 'text' : 'password';
 						pwdToggle.classList.toggle('is-shown', show);
-						pwdToggle.title = show ? '隐藏密码' : '显示密码';
+						pwdToggle.title = show ? pwdToggle.dataset.hide : pwdToggle.dataset.show;
 						pwd.focus();
 					});
 				}
 
-				// Three-layer wallpaper controller (local -> Bing/custom -> 4 ambient gradients)
+				// Login never fetches an image outside the local theme directory.
 				var wallpapers = {{ wallpapers_json }};
 				var GRADIENT_COUNT = 4;
 				var gradIdx = Math.floor(Math.random() * GRADIENT_COUNT);
 				var wpIdx = -1;
 				var activeLayer = 0;
 				var loadingWp = false;
-				var photoFailed = false;
 
 				function setGradient(idx) {
 					gradIdx = ((idx % GRADIENT_COUNT) + GRADIENT_COUNT) % GRADIENT_COUNT;
@@ -222,59 +195,46 @@
 					}
 					idx = ((idx % wallpapers.length) + wallpapers.length) % wallpapers.length;
 					var item = wallpapers[idx];
-					var tryUrl = function(rawUrl, allowFallback) {
-						var url = rawUrl;
-						if (item.dynamic)
-							url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+					var url = item.url;
+					loadingWp = true;
+					if (bgBtn) bgBtn.classList.add('is-loading');
 
-						loadingWp = true;
-						if (bgBtn) bgBtn.classList.add('is-loading');
+					var settled = false;
+					var img = new Image();
+					var onFail = function() {
+						if (settled) return;
+						settled = true;
+						clearTimeout(timer);
+						loadingWp = false;
+						if (bgBtn) bgBtn.classList.remove('is-loading');
+						setGradient(gradIdx + 1);
+					};
+					var timer = setTimeout(onFail, 4000);
 
-						var settled = false;
-						var img = new Image();
-						var onFail = function() {
-							if (settled) return;
-							settled = true;
-							clearTimeout(timer);
-							if (allowFallback && item.fallback && item.fallback !== rawUrl) {
-								tryUrl(item.fallback, false);
-								return;
-							}
-							loadingWp = false;
-							photoFailed = true;
-							if (bgBtn) bgBtn.classList.remove('is-loading');
-							setGradient(gradIdx + 1);
-						};
-						var timer = setTimeout(onFail, allowFallback && item.fallback ? 4500 : 4000);
-
-						img.onload = function() {
-							if (settled) return;
-							settled = true;
-							clearTimeout(timer);
-							loadingWp = false;
-							photoFailed = false;
-							wpIdx = idx;
-							var nextEl = activeLayer === 0 ? layerA : layerB;
-							var prevEl = activeLayer === 0 ? layerB : layerA;
-							activeLayer = 1 - activeLayer;
-							if (nextEl) {
-								nextEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
-								nextEl.classList.add('is-visible');
-							}
-							if (prevEl) prevEl.classList.remove('is-visible');
-							body.classList.add('has-photo');
-							if (bgBtn) {
-								bgBtn.classList.remove('is-loading');
-								bgBtn.title = item.title ? (item.title + ' · 点击换一张') : '点击换一张壁纸';
-							}
-							try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
-						};
-
-						img.onerror = onFail;
-						img.src = url;
+					img.onload = function() {
+						if (settled) return;
+						settled = true;
+						clearTimeout(timer);
+						loadingWp = false;
+						wpIdx = idx;
+						var nextEl = activeLayer === 0 ? layerA : layerB;
+						var prevEl = activeLayer === 0 ? layerB : layerA;
+						activeLayer = 1 - activeLayer;
+						if (nextEl) {
+							nextEl.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+							nextEl.classList.add('is-visible');
+						}
+						if (prevEl) prevEl.classList.remove('is-visible');
+						body.classList.add('has-photo');
+						if (bgBtn) {
+							bgBtn.classList.remove('is-loading');
+							bgBtn.title = item.title || bgBtn.dataset.next;
+						}
+						try { sessionStorage.setItem('maofan-wp-idx', String(idx)); } catch (e) {}
 					};
 
-					tryUrl(item.url, true);
+					img.onerror = onFail;
+					img.src = url;
 				}
 
 				setGradient(gradIdx);
@@ -293,11 +253,9 @@
 
 				if (bgBtn) {
 					bgBtn.addEventListener('click', function() {
-						if (wallpapers.length > 1 && !photoFailed) {
+						if (wallpapers.length && (!body.classList.contains('has-photo') || wallpapers.length > 1)) {
 							var next = (wpIdx + 1) % wallpapers.length;
 							showWallpaper(next);
-						} else if (wallpapers.length === 1 && wallpapers[0].dynamic && !photoFailed) {
-							showWallpaper(0);
 						} else {
 							body.classList.remove('has-photo');
 							if (layerA) layerA.classList.remove('is-visible');

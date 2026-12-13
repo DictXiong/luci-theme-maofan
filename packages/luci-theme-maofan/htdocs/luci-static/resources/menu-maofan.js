@@ -12,6 +12,10 @@ return baseclass.extend({
 		var node = tree;
 		var url = '';
 
+		var dashboard = tree.children?.admin?.children?.dashboard;
+		var settings = document.querySelector('#mf-settings-trigger');
+		if (settings && dashboard && !dashboard.readonly)
+			settings.hidden = false;
 		this.renderModeMenu(tree);
 
 		if (L.env.dispatchpath.length >= 3) {

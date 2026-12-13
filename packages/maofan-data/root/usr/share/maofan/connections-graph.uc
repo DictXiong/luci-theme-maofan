@@ -192,15 +192,15 @@ function resolve_target_label(remote_canon, remote_disp, target_display, scope, 
 	if (group_by == 'subnet') {
 		return {
 			label: target_display,
-			sublabel: scope == 'lan' ? '内网网段' : (scope == 'fakeip' ? 'Fake-IP 网段' : '外网网段')
+			sublabel: scope == 'lan' ? 'LAN subnet' : (scope == 'fakeip' ? 'Fake-IP subnet' : 'External subnet')
 		};
 	}
 
 	let label = target_display;
-	let sublabel = scope == 'fakeip' ? 'Fake-IP' : (scope == 'lan' ? '内网主机' : '');
+	let sublabel = scope == 'fakeip' ? 'Fake-IP' : (scope == 'lan' ? 'LAN host' : '');
 
 	if (scope == 'router') {
-		label = '路由器自身';
+		label = 'This router';
 		sublabel = target_display;
 	} else if (ip_map && ip_map[remote_canon]?.name) {
 		label = ip_map[remote_canon].name;

@@ -1,5 +1,7 @@
 'use strict';
 import {
+	stun_endpoint,
+	gateway_latency,
 	parse_wan_config,
 	strip_vlan,
 	extract_gateway,
@@ -25,6 +27,30 @@ function assert_eq(actual, expected, msg) {
 		exit(1);
 	}
 }
+
+function endpoint(host, port) {
+	let cfg = { get: (pkg, section, key) => key == 'stun_host' ? host : port };
+	return stun_endpoint(cfg);
+}
+assert_eq(endpoint('test.invalid', '3478').host, 'test.invalid', 'configured STUN host');
+assert_eq(endpoint('test.invalid', null).port, 3478, 'default STUN port');
+assert_eq(endpoint('bad host', '3478'), null, 'invalid STUN host');
+assert_eq(endpoint('test.invalid', '65536'), null, 'invalid STUN port');
+assert_eq(endpoint('', '3478'), null, 'no fallback host');
+
+// Disconnected routers have no next hop, and probes are disabled by default.
+let test_wan = { name: 'wan', gateway: '192.0.2.1' };
+let test_cache = { wan_latencies: {}, gateway_latency_ip: '192.0.2.1', gateway_latency_ms: 5 };
+assert_eq(gateway_latency(test_cache, { name: 'wan', gateway: null }, 'wan'), null, 'disconnected WAN');
+assert_eq(gateway_latency(null, test_wan, 'wan'), null, 'cold start');
+assert_eq(gateway_latency({}, test_wan, 'wan'), null, 'probes off');
+assert_eq(gateway_latency(test_cache, test_wan, 'wan'), 5, 'legacy primary sample');
+assert_eq(gateway_latency(test_cache, test_wan, 'wan2'), null, 'do not reuse another interface');
+test_cache.wan_latencies.wan = { ip: '192.0.2.1', ms: 0 };
+assert_eq(gateway_latency(test_cache, test_wan, 'wan'), 0, 'sub-millisecond response');
+test_wan.gateway = '192.0.2.2';
+assert_eq(gateway_latency(test_cache, test_wan, 'wan'), null, 'old gateway sample');
+
 
 // 1. parse_wan_config
 assert_eq(parse_wan_config(null).mode, 'auto', 'null -> auto');
@@ -223,5 +249,23 @@ for (let cv in ['auto', 'wan']) {
 	assert_eq(r_mh.total_count, 1, 'modem helper excluded for ' + cv);
 	assert_eq(r_mh.signature, 'wan', 'only real pppoe wan selected for ' + cv);
 }
+
+// Wireless WAN uses a DHCP uplink, a v6 companion, and a layer-2 helper.
+let wired = { interface: 'wan', up: true, l3_device: 'eth1', proto: 'dhcp', metric: 10,
+	'ipv4-address': [{ address: '192.0.2.2' }], route: [{ target: '0.0.0.0', mask: 0, nexthop: '192.0.2.1' }] };
+let radio = { interface: 'wwan', up: true, l3_device: 'phy0-sta0', proto: 'dhcp', metric: 30,
+	'ipv4-address': [{ address: '198.51.100.2' }], route: [{ target: '0.0.0.0', mask: 0, nexthop: '198.51.100.1' }] };
+let wifi_interfaces = [wired, radio,
+	{ interface: 'wwan6', proto: 'dhcpv6', up: true, l3_device: 'phy0-sta0' },
+	{ interface: 'wisp_link', proto: 'none', up: true, device: 'phy0-sta0' }];
+let wifi_zones = [{ name: 'wan', network: ['wan', 'wwan', 'wwan6'] }];
+let wired_first = resolve_wans('auto', wifi_interfaces, wifi_zones);
+assert_eq(wired_first.signature, 'wan,wwan', 'only two routed uplinks');
+assert_eq(wired_first.primary.name, 'wan', 'lower metric wired WAN first');
+radio.metric = 5;
+assert_eq(resolve_wans('auto', wifi_interfaces, wifi_zones).primary.name, 'wwan', 'wireless preferred');
+wired.up = false;
+radio.metric = 30;
+assert_eq(resolve_wans('auto', wifi_interfaces, wifi_zones).primary.name, 'wwan', 'wireless failover');
 
 print('ALL_WAN_UC_TESTS_PASSED\n');

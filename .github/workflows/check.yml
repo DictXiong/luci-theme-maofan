@@ -1,0 +1,16 @@
+name: Check MaoFan packages
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test RPC contract, defaults, translations and local STUN
+        run: python3 -B tests/test_integration.py
+      - name: Check JavaScript and dashboard logic
+        run: |
+          find packages -type f -name '*.js' -print0 | xargs -0 -n 1 node --check
+          node --test tests/core.test.mjs

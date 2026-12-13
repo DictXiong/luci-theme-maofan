@@ -32,16 +32,16 @@ function public4(ip) {
 function ipStatus(wan, nat, now) {
 	var name = wan && wan.role === 'lan' ? 'LAN' : 'WAN';
 	if (!wan || !wan.up || !wan.ip)
-		return { kind: 'muted', text: name + ' IPv4 未连接' };
+		return { kind: 'muted', text: name + (' ' + _('IPv4 disconnected', 'maofan')) };
 	if (!nat || !nat.public_ip)
-		return { kind: 'muted', text: '尚未检测公网 IPv4' };
+		return { kind: 'muted', text: _('Public IPv4 not tested', 'maofan') };
 	if (nat.wan_ip !== wan.ip || nat.device !== wan.device || now - nat.time > 86400)
-		return { kind: 'muted', text: '检测结果已过期，请重新检测' };
+		return { kind: 'muted', text: _('Result expired. Run the test again.', 'maofan') };
 	if (wan.ip === nat.public_ip && public4(wan.ip))
-		return { kind: 'ok', text: '拥有公网 IPv4' };
+		return { kind: 'ok', text: _('Public IPv4 detected', 'maofan') };
 	if (wan.ip !== nat.public_ip && public4(nat.public_ip))
-		return { kind: 'warn', text: '上游可能还有一层 NAT' };
-	return { kind: 'muted', text: '公网 IPv4 结果无法确认' };
+		return { kind: 'warn', text: _('Possible upstream NAT', 'maofan') };
+	return { kind: 'muted', text: _('Could not verify public IPv4', 'maofan') };
 }
 
 // A bypass router (旁路由) has no WAN link; the LAN interface carries the
@@ -59,14 +59,14 @@ function uplink(wan) {
 		up: up,
 		name: name,
 		status: up
-			? (bypass ? '旁路由 · 已联网' : (role === 'lan' ? 'LAN 已连接' : '网络正常'))
-			: (role === 'lan' ? 'LAN 未连接' : 'WAN 未连接'),
-		rxNote: name + ' 实际接收速率',
-		txNote: name + ' 实际发送速率',
+			? (bypass ? _('LAN uplink online', 'maofan') : (role === 'lan' ? _('LAN connected', 'maofan') : _('Connected', 'maofan')))
+			: (role === 'lan' ? _('LAN disconnected', 'maofan') : _('WAN disconnected', 'maofan')),
+		rxNote: name + (' ' + _('receive rate', 'maofan')),
+		txNote: name + (' ' + _('transmit rate', 'maofan')),
 		ipLabel: name + ' IPv4',
-		proto: bypass ? '旁路由' : (role === 'lan' ? 'LAN 接入' : null),
-		natTitle: bypass ? '上游 NAT' : 'NAT 类型',
-		natNote: bypass ? '上游' : 'WAN 口'
+		proto: bypass ? _('LAN uplink', 'maofan') : (role === 'lan' ? _('LAN access', 'maofan') : null),
+		natTitle: bypass ? _('Upstream NAT', 'maofan') : _('NAT type', 'maofan'),
+		natNote: bypass ? _('Uplink', 'maofan') : _('WAN port', 'maofan')
 	};
 }
 
@@ -161,32 +161,6 @@ function bytes(v) {
 	return (v / 1024).toFixed(0) + ' KB';
 }
 
-function parseVersion(v) {
-	if (typeof v !== 'string')
-		return null;
-	var m = v.trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-r?(\d+))?/i);
-	if (!m)
-		return null;
-	return [
-		Number(m[1] || 0),
-		Number(m[2] || 0),
-		Number(m[3] || 0),
-		Number(m[4] || 0)
-	];
-}
-
-function compareVersion(a, b) {
-	var pa = parseVersion(a);
-	var pb = parseVersion(b);
-	if (!pa || !pb)
-		return 0;
-	for (var i = 0; i < 4; i++) {
-		if (pa[i] !== pb[i])
-			return pa[i] > pb[i] ? 1 : -1;
-	}
-	return 0;
-}
-
 function summarizeWans(wans, fallbackWan) {
 	var list = Array.isArray(wans) && wans.length
 		? wans
@@ -240,7 +214,30 @@ function pickActiveWan(wans, selectedName, fallbackWan) {
 	return list[0];
 }
 
+// UCI expresses intent. Only a HW_OFFLOAD entry is positive evidence of traffic.
+function offloadStatus(off) {
+	var labels = {
+		hw: _('HW configured', 'maofan'),
+		sfe: _('SFE configured', 'maofan'),
+		sw: _('SW configured', 'maofan')
+	};
+	if (off.hw_flows === true)
+		return {
+			text: _('HW flow seen', 'maofan'),
+			tone: 'is-on',
+			hint: _('At least one connection is hardware-offloaded. Other flows may use software.', 'maofan')
+		};
+	return {
+		text: labels[off.mode] || _('Not configured', 'maofan'),
+		tone: off.enabled ? 'is-info' : 'is-off',
+		hint: off.hw_flows == null
+			? _('Connection tracking is unavailable', 'maofan')
+			: _('No hardware-offloaded flows observed', 'maofan')
+	};
+}
+
 return baseclass.extend({
+	offloadStatus: offloadStatus,
 	public4: public4,
 	ipStatus: ipStatus,
 	uplink: uplink,
@@ -250,7 +247,6 @@ return baseclass.extend({
 	rateParts: rateParts,
 	rate: rate,
 	bytes: bytes,
-	compareVersion: compareVersion,
 	summarizeWans: summarizeWans,
 	pickActiveWan: pickActiveWan
 });

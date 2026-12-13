@@ -2,7 +2,7 @@
 	'use strict';
 
 	// Clear stale LuCI sessionStorage menu cache when theme version changes
-	var THEME_VER = '1.3.0';
+	var THEME_VER = '1.3.0-2';
 	try {
 		if (localStorage.getItem('maofan-menu-ver') !== THEME_VER) {
 			sessionStorage.removeItem('luci-session-store');
@@ -48,9 +48,9 @@
 		}
 		var sysIsDark = getSysDark();
 		if (curMode === 'auto') {
-			modeWrap.title = (isDark ? '深色模式' : '浅色模式') + '（跟随系统）';
+			modeWrap.title = (isDark ? _('Dark mode', 'maofan') : _('Light mode', 'maofan')) + (' ' + _('(system)', 'maofan'));
 		} else {
-			modeWrap.title = (isDark ? '深色模式' : '浅色模式') + '（手动，点' + (sysIsDark ? '深色' : '浅色') + '恢复跟随系统）';
+			modeWrap.title = (isDark ? _('Dark mode', 'maofan') : _('Light mode', 'maofan')) + (' ' + _('(manual, click', 'maofan')) + (sysIsDark ? _('Dark', 'maofan') : _('Light', 'maofan')) + (' ' + _('to follow the system)', 'maofan'));
 		}
 	}
 
@@ -82,7 +82,7 @@
 			root.removeAttribute('data-sidebar');
 		if (collapseBtn) {
 			collapseBtn.setAttribute('aria-expanded', String(!collapsed));
-			collapseBtn.title = collapsed ? '展开侧边栏' : '折叠侧边栏';
+			collapseBtn.title = collapsed ? _('Expand sidebar', 'maofan') : _('Collapse sidebar', 'maofan');
 			collapseBtn.setAttribute('aria-label', collapseBtn.title);
 		}
 	}
@@ -179,17 +179,17 @@
 	function identify(a) {
 		var href = a.getAttribute('href') || '';
 		var label = a.textContent.trim();
-		if (label === '退出' || /logout/.test(href))
+		if (label === _('Logout', 'maofan') || /logout/.test(href))
 			return 'logout';
 		if (/maofan|dashboard/.test(href))
 			return 'home';
 		return ['status', 'system', 'services', 'network', 'nas', 'vpn', 'store'].find(function(k) {
 			return href.indexOf('/' + k) !== -1;
 		}) || ({
-			状态: 'status',
-			系统: 'system',
-			服务: 'services',
-			网络: 'network',
+			[_('Status')]: 'status',
+			[_('System')]: 'system',
+			[_('Services')]: 'services',
+			[_('Network')]: 'network',
 			NAS: 'nas',
 			VPN: 'vpn',
 			iStore: 'store'
@@ -198,16 +198,16 @@
 
 	function identifyLabel(a, label) {
 		return ({
-			总览: 'home',
-			主页: 'home',
-			状态: 'status',
-			系统: 'system',
-			服务: 'services',
-			网络: 'network',
+			[_('Overview')]: 'home',
+			[_('MaoFan dashboard')]: 'home',
+			[_('Status')]: 'status',
+			[_('System')]: 'system',
+			[_('Services')]: 'services',
+			[_('Network')]: 'network',
 			NAS: 'nas',
 			VPN: 'vpn',
 			iStore: 'store',
-			退出: 'logout'
+			[_('Logout')]: 'logout'
 		}[label]) || identify(a);
 	}
 

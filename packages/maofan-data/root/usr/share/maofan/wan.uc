@@ -682,7 +682,32 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 	};
 }
 
+// A missing gateway and an absent sample must not compare as a match.
+function gateway_latency(cache, wan, primary) {
+	if (!wan?.gateway || !cache)
+		return null;
+
+	let sample = cache.wan_latencies?.[wan.name];
+	if (sample?.ip == wan.gateway)
+		return sample.ms ?? null;
+
+	return wan.name == primary && cache.gateway_latency_ip == wan.gateway
+		? (cache.gateway_latency_ms ?? null) : null;
+}
+
+// The dialog and the helper must agree on the exact destination.
+function stun_endpoint(cfg) {
+	let host = trim(cfg.get('maofan', 'main', 'stun_host') ?? '');
+	let port = cfg.get('maofan', 'main', 'stun_port') ?? '3478';
+	if (!match(host, /^[A-Za-z0-9.-]{1,253}$/) ||
+	    !match(port, /^[0-9]{1,5}$/) || +port < 1 || +port > 65535)
+		return null;
+	return { host, port: +port };
+}
+
 export {
+	stun_endpoint,
+	gateway_latency,
 	parse_wan_config,
 	strip_vlan,
 	extract_gateway,

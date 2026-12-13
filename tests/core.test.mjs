@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
-// Run with `node --test tests/core.test.mjs` after running `python3 scripts/check-js.py`.
-import core from './core-runtime.mjs';
+import { readFileSync } from 'node:fs';
+
+const source = new URL('../packages/luci-app-maofan/htdocs/luci-static/resources/maofan/core.js', import.meta.url);
+const core = Function('baseclass', '_', readFileSync(source, 'utf8'))({ extend: value => value }, text => text);
+
+const configured = { enabled: true, mode: 'hw' };
+assert.equal(core.offloadStatus(configured).hint, 'Connection tracking is unavailable');
+assert.equal(core.offloadStatus({ ...configured, hw_flows: false }).text, 'HW configured');
+assert.equal(core.offloadStatus({ ...configured, hw_flows: true }).text, 'HW flow seen');
+assert.equal(core.offloadStatus({ mode: 'sw', enabled: true, hw_flows: false }).text, 'SW configured');
+assert.equal(core.offloadStatus({ mode: 'off', hw_flows: false }).tone, 'is-off');
 
 for (const ip of ['8.8.8.8', '1.1.1.1', '223.5.5.5'])
 	assert.equal(core.public4(ip), true, ip);
@@ -24,24 +33,24 @@ assert.equal(
 	core.ipStatus({ ...wan, ip: '192.168.1.1' }, { ...nat, wan_ip: '192.168.1.1', public_ip: '192.168.1.1' }, 110).kind,
 	'muted'
 );
-assert.equal(core.ipStatus({ role: 'lan', up: false }, null, 110).text, 'LAN IPv4 未连接');
+assert.equal(core.ipStatus({ role: 'lan', up: false }, null, 110).text, 'LAN IPv4 disconnected');
 
-// Uplink role labels: default WAN, LAN bypass router (旁路由), LAN without gateway
+// Uplink role labels: default WAN, LAN bypass router (LAN uplink), LAN without gateway
 assert.deepEqual(
 	((u) => ({ role: u.role, bypass: u.bypass, status: u.status, rxNote: u.rxNote, ipLabel: u.ipLabel }))(core.uplink(wan)),
-	{ role: 'wan', bypass: false, status: '网络正常', rxNote: 'WAN 实际接收速率', ipLabel: 'WAN IPv4' }
+	{ role: 'wan', bypass: false, status: 'Connected', rxNote: 'WAN receive rate', ipLabel: 'WAN IPv4' }
 );
-assert.equal(core.uplink({ up: false }).status, 'WAN 未连接');
+assert.equal(core.uplink({ up: false }).status, 'WAN disconnected');
 const bypass = core.uplink({ role: 'lan', bypass: true, up: true, ip: '192.168.1.2' });
-assert.equal(bypass.status, '旁路由 · 已联网');
-assert.equal(bypass.rxNote, 'LAN 实际接收速率');
-assert.equal(bypass.txNote, 'LAN 实际发送速率');
+assert.equal(bypass.status, 'LAN uplink online');
+assert.equal(bypass.rxNote, 'LAN receive rate');
+assert.equal(bypass.txNote, 'LAN transmit rate');
 assert.equal(bypass.ipLabel, 'LAN IPv4');
-assert.equal(bypass.proto, '旁路由');
-assert.equal(bypass.natTitle, '上游 NAT');
-assert.equal(bypass.natNote, '上游');
-assert.equal(core.uplink({ role: 'lan', up: true }).status, 'LAN 已连接');
-assert.equal(core.uplink({ role: 'lan', up: false }).status, 'LAN 未连接');
+assert.equal(bypass.proto, 'LAN uplink');
+assert.equal(bypass.natTitle, 'Upstream NAT');
+assert.equal(bypass.natNote, 'Uplink');
+assert.equal(core.uplink({ role: 'lan', up: true }).status, 'LAN connected');
+assert.equal(core.uplink({ role: 'lan', up: false }).status, 'LAN disconnected');
 
 assert.equal(core.delta(10, 20, 3), null);
 assert.equal(core.delta(20, 10, 0), null);
@@ -70,11 +79,6 @@ assert.deepEqual(core.rateParts(null), { num: '—', unit: '' });
 assert.deepEqual(core.rateParts(12500000), { num: '100.0', unit: 'Mbps' });
 assert.deepEqual(core.rateParts(25000), { num: '200', unit: 'Kbps' });
 
-assert.equal(core.compareVersion('v0.8.0', '0.7.4'), 1);
-assert.equal(core.compareVersion('0.8.0', '0.8.0'), 0);
-assert.equal(core.compareVersion('0.7.9', '0.8.0'), -1);
-assert.equal(core.compareVersion('0.8.0-r2', '0.8.0-r1'), 1);
-assert.equal(core.compareVersion('invalid', '0.8.0'), 0);
 
 // Multi-WAN summarization & selection
 const singleSummary = core.summarizeWans(null, { name: 'wan', up: true, ip: '1.2.3.4' });
@@ -114,4 +118,4 @@ assert.equal(core.pickActiveWan(dualPartial.list, 'missing', null).name, 'wan2')
 assert.equal(core.pickActiveWan(dualPartial.list, null, null).name, 'wan2');
 assert.equal(core.pickActiveWan(null, null, { name: 'wan', up: true }).name, 'wan');
 
-console.log('Passed public-address, freshness, WAN isolation, uplink role labels, counter reset, CPU, rateParts, version, multi-WAN and history merge checks');
+console.log('Passed public-address, freshness, WAN isolation, uplink role labels, counter reset, CPU, rateParts, multi-WAN and history merge checks');

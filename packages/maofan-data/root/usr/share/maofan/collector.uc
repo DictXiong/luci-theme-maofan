@@ -11,34 +11,20 @@ const HISTORY_PATH = '/tmp/maofan-history.json';
 const HISTORY_TMP = '/tmp/maofan-history.json.new';
 const DAILY_RAM_PATH = '/tmp/maofan-daily.json';
 const DAILY_RAM_TMP = '/tmp/maofan-daily.json.new';
-const DAILY_FLASH_DIR = '/etc/maofan';
-const DAILY_FLASH_PATH = '/etc/maofan/daily-stats.json';
-const DAILY_FLASH_TMP = '/etc/maofan/daily-stats.json.new';
 const DAILY_KEEP_DAYS = 7;
 const CLIENT_KEEP_DAYS = 30;
 const CLIENT_MAX_KNOWN = 128;
-const DAILY_FLUSH_INTERVAL = 21600; // 6 hours to minimize flash writes
-const NAT_PATH = '/tmp/maofan-nat.json';
-const NAT_LOCK = '/tmp/maofan-nat.lock';
 const DEVICE_INTERVAL = 30;
 const DEVICE_HISTORY_POINTS = 16;
 const DEVICE_TTL = 1800;
 const PING_INTERVAL = 15;
-const NAT_REFRESH_INTERVAL = 43200; // 12 hours (twice daily)
-const NAT_RETRY_COOLDOWN = 300;
-const WALLPAPER_PATH = '/tmp/maofan-wallpapers.json';
-const WALLPAPER_LOCK = '/tmp/maofan-wallpapers.lock';
-const WALLPAPER_REFRESH_INTERVAL = 21600; // 6 hours
-const WALLPAPER_RETRY_STEPS = [20, 60, 180, 900]; // Progressive boot/failure backoff (#29)
 
 let running = true;
 signal('SIGTERM', () => { running = false; });
 signal('SIGINT', () => { running = false; });
 
 const cfg = cursor();
-let stun_host = cfg.get('maofan', 'main', 'stun_host') ?? 'stun6.gou.fan';
-let auto_nat = (cfg.get('maofan', 'main', 'auto_nat') ?? '1') != '0';
-let wallpaper_mode = lc(trim(cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'bing'));
+let probe_gateway = cfg.get('maofan', 'main', 'probe_gateway') == '1';
 let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
 
 let interval = +(cfg.get('maofan', 'main', 'interval') ?? 3);
@@ -218,10 +204,6 @@ let device_updated = null;
 let prev_totals = null;
 let prev_totals_mono = null;
 let last_device_poll_mono = -DEVICE_INTERVAL;
-let last_nat_attempt_mono = -NAT_RETRY_COOLDOWN;
-let last_wp_attempt_mono = -9999;
-let wp_fail_streak = 0;
-let last_wan_state = {};
 let wan_latencies = {};
 let gateway_latency_ms = null;
 let gateway_latency_ip = null;
@@ -235,7 +217,6 @@ let accounting_source = 'none';
 let nlbw_probe_done = false;
 let nlbw_available = false;
 let last_nlbw_check_mono = -300;
-let ct_enabled_tried = false;
 const ct_flow_baselines = {};
 let ct_totals = {};
 let ct_live_initialized = false;
@@ -296,7 +277,7 @@ function probe_all_gateways(mono, wan_info) {
 	}
 }
 
-// 7-day per-device daily traffic ledger (RAM-first, low-frequency flash persistence)
+// 7-day per-device daily traffic ledger (in RAM, reset at reboot)
 function date_key(ts) {
 	let lt = localtime(ts);
 	return sprintf('%04d-%02d-%02d', lt.year, lt.mon, lt.mday);
@@ -325,25 +306,22 @@ function load_daily_state(now_ts) {
 		wan_hourly: empty_hourly(),
 		known_clients: {}
 	};
-	for (let p in [DAILY_RAM_PATH, DAILY_FLASH_PATH]) {
-		let raw = fs.readfile(p);
-		if (!raw)
-			continue;
-		try {
-			let parsed = json(raw);
-			if (type(parsed) != 'object')
-				continue;
-			if (type(parsed.days) == 'object')
-				state.days = parsed.days;
-			if (type(parsed.wan_days) == 'object')
-				state.wan_days = parsed.wan_days;
-			if (parsed.wan_hourly_day == today_k && type(parsed.wan_hourly) == 'array' && length(parsed.wan_hourly) == 24)
-				state.wan_hourly = parsed.wan_hourly;
-			if (type(parsed.known_clients) == 'object')
-				state.known_clients = parsed.known_clients;
+	let raw = fs.readfile(DAILY_RAM_PATH);
+	if (!raw)
+		return state;
+	try {
+		let parsed = json(raw);
+		if (type(parsed) != 'object')
 			return state;
-		} catch (e) {}
-	}
+		if (type(parsed.days) == 'object')
+			state.days = parsed.days;
+		if (type(parsed.wan_days) == 'object')
+			state.wan_days = parsed.wan_days;
+		if (parsed.wan_hourly_day == today_k && type(parsed.wan_hourly) == 'array' && length(parsed.wan_hourly) == 24)
+			state.wan_hourly = parsed.wan_hourly;
+		if (type(parsed.known_clients) == 'object')
+			state.known_clients = parsed.known_clients;
+	} catch (e) {}
 	return state;
 }
 
@@ -355,7 +333,6 @@ let wan_hourly = daily_init.wan_hourly;
 let known_clients = daily_init.known_clients;
 let daily_dirty = false;
 let last_daily_day = date_key(time());
-let last_daily_flush = time();
 
 function prune_daily_days(now_ts) {
 	let allowed = {};
@@ -407,21 +384,8 @@ function build_daily_payload(now_ts) {
 
 function write_daily_ram(now_ts) {
 	let payload = build_daily_payload(now_ts);
-	fs.writefile(DAILY_RAM_TMP, sprintf('%J', payload));
-	fs.rename(DAILY_RAM_TMP, DAILY_RAM_PATH);
-}
-
-function flush_daily_flash(now_ts) {
-	if (!daily_dirty && fs.access(DAILY_FLASH_PATH))
-		return;
-	if (!fs.access(DAILY_FLASH_DIR))
-		fs.mkdir(DAILY_FLASH_DIR, 0o755);
-	let payload = build_daily_payload(now_ts);
-	if (fs.writefile(DAILY_FLASH_TMP, sprintf('%J', payload))) {
-		fs.rename(DAILY_FLASH_TMP, DAILY_FLASH_PATH);
+	if (fs.writefile(DAILY_RAM_TMP, sprintf('%J', payload)) && fs.rename(DAILY_RAM_TMP, DAILY_RAM_PATH))
 		daily_dirty = false;
-		last_daily_flush = now_ts;
-	}
 }
 
 function poll_known_clients(now_ts) {
@@ -516,7 +480,7 @@ function poll_known_clients(now_ts) {
 			continue;
 		let access = wifi_band[mac]
 			? ('Wi-Fi · ' + wifi_band[mac])
-			: ((prev.access && index(prev.access, 'Wi-Fi') < 0) ? prev.access : '有线');
+			: ((prev.access && index(prev.access, 'Wi-Fi') < 0) ? prev.access : 'Wired');
 		known_clients[mac] = {
 			name: hname,
 			ip: ip,
@@ -565,12 +529,6 @@ function poll_known_clients(now_ts) {
 function poll_conntrack_accounting(mono, now) {
 	if (!fs.access('/proc/net/nf_conntrack'))
 		return false;
-	if (!ct_enabled_tried) {
-		ct_enabled_tried = true;
-		let acct = trim(fs.readfile('/proc/sys/net/netfilter/nf_conntrack_acct') ?? '');
-		if (acct == '0')
-			fs.writefile('/proc/sys/net/netfilter/nf_conntrack_acct', '1\n');
-	}
 	let ct_file = fs.open('/proc/net/nf_conntrack', 'r');
 	if (!ct_file)
 		return false;
@@ -732,80 +690,6 @@ function clone_ct_totals() {
 }
 
 write_daily_ram(time());
-
-function maybe_trigger_nat(now, mono, wan_info) {
-	let reconnected = false;
-	let online_wans = [];
-	let active = {};
-
-	for (let w in (wan_info?.wans ?? [])) {
-		active[w.name] = true;
-		let is_up = !!w.up;
-		let wan_uptime = w.uptime;
-		let prev_st = last_wan_state[w.name];
-		if (is_up) {
-			if (prev_st && prev_st.up === false)
-				reconnected = true;
-			else if (prev_st && prev_st.uptime != null && wan_uptime != null && wan_uptime + 10 < prev_st.uptime)
-				reconnected = true;
-			if (w.ip && w.device)
-				push(online_wans, w);
-		}
-		last_wan_state[w.name] = {
-			up: is_up,
-			uptime: wan_uptime ?? prev_st?.uptime ?? null
-		};
-	}
-	for (let k in keys(last_wan_state)) {
-		if (!active[k])
-			delete last_wan_state[k];
-	}
-
-	if (!auto_nat || !length(online_wans))
-		return;
-	if (fs.access(NAT_LOCK))
-		return;
-	if (!reconnected && mono != null && (mono - last_nat_attempt_mono) < NAT_RETRY_COOLDOWN)
-		return;
-
-	let nat = null;
-	let raw = fs.readfile(NAT_PATH);
-	if (raw) {
-		try { nat = json(raw); } catch (e) {}
-	}
-
-	let need = reconnected || !nat || type(nat) != 'object';
-	if (!need) {
-		for (let w in online_wans) {
-			let wnat = nat.wans?.[w.name];
-			if (!wnat && !nat.wans && nat.wan_ip == w.ip && nat.device == w.device)
-				wnat = nat;
-			if (!wnat || type(wnat) != 'object') {
-				need = true;
-				break;
-			}
-			if (wnat.wan_ip != w.ip || wnat.device != w.device || wnat.server != stun_host) {
-				need = true;
-				break;
-			}
-			if (wnat.error || !wnat.public_ip) {
-				if ((now - (wnat.time ?? 0)) >= NAT_RETRY_COOLDOWN) {
-					need = true;
-					break;
-				}
-			} else if ((now - (wnat.time ?? 0)) >= NAT_REFRESH_INTERVAL) {
-				need = true;
-				break;
-			}
-		}
-	}
-
-	if (!need)
-		return;
-
-	last_nat_attempt_mono = mono ?? 0;
-	system('/bin/sh -c \'if mkdir /tmp/maofan-nat.lock 2>/dev/null; then ( trap "rmdir /tmp/maofan-nat.lock 2>/dev/null" EXIT; /usr/libexec/maofan-run nat > /tmp/maofan-nat.log 2>&1 ) </dev/null >/dev/null 2>&1 & fi\'');
-}
 
 // Warm restore recent RAM history on service reload/restart.
 let init_wan_info = discover_wans(cfg, ubus_call);
@@ -1098,44 +982,15 @@ while (running) {
 		if (today_k != last_daily_day) {
 			last_daily_day = today_k;
 			write_daily_ram(now);
-			flush_daily_flash(now);
-		} else if ((now - last_daily_flush) >= DAILY_FLUSH_INTERVAL) {
-			flush_daily_flash(now);
 		}
 	}
 
 	// 4. Low-frequency per-WAN gateway ICMP latency probe (every 15s, backs off if unreachable)
-	probe_all_gateways(mono, wan_info);
-
-	// 5. Auto NAT & public IPv4 refresh (on boot, WAN IP change, or before 12h expiry)
-	maybe_trigger_nat(now, mono, wan_info);
-
-	// 6. Refresh Bing daily wallpaper URL cache in RAM (every 6h, non-blocking, progressive boot backoff #29)
-	let wp_cooldown = wp_fail_streak <= 0 ? 0 : WALLPAPER_RETRY_STEPS[min(wp_fail_streak - 1, length(WALLPAPER_RETRY_STEPS) - 1)];
-	if (wallpaper_mode == 'bing' && wan_info.any_up && mono != null && (mono - last_wp_attempt_mono) >= wp_cooldown && !fs.access(WALLPAPER_LOCK)) {
-		let wp_need = true;
-		let wp_raw = fs.readfile(WALLPAPER_PATH);
-		if (wp_raw) {
-			try {
-				let wp = json(wp_raw);
-				if (type(wp?.items) == 'array' && length(wp.items) > 0 && (now - (wp.updated ?? 0)) < WALLPAPER_REFRESH_INTERVAL) {
-					wp_need = false;
-					wp_fail_streak = 0;
-				}
-			} catch (e) {}
-		}
-		if (wp_need) {
-			last_wp_attempt_mono = mono;
-			wp_fail_streak++;
-			system("if mkdir '" + WALLPAPER_LOCK + "' 2>/dev/null; then ( trap 'rmdir \"" + WALLPAPER_LOCK + "\" 2>/dev/null' EXIT; /usr/libexec/maofan-run wallpapers ) </dev/null >/dev/null 2>&1 & fi");
-		}
-	}
+	if (probe_gateway)
+		probe_all_gateways(mono, wan_info);
 
 	write_history(now, mono, primary?.name);
 	sleep_interruptible(interval);
 }
 
-// Graceful shutdown: persist accumulated daily stats to flash once
-let exit_now = time();
-write_daily_ram(exit_now);
-flush_daily_flash(exit_now);
+write_daily_ram(time());

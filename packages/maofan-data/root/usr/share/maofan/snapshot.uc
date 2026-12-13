@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { discover_wans, strip_vlan } from './wan.uc';
+import { discover_wans, strip_vlan, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { canon_ip } from './iputil.uc';
 
@@ -189,7 +189,7 @@ function is_link_local6(addr) {
 // Neighbor cache indicates observed devices, not a reachability guarantee.
 // Track IPv4 / IPv6 neighbor states separately so lingering IPv6 fe80:: STALE entries
 // never keep offline devices falsely marked as online.
-let daily_raw = parse(fs.readfile('/tmp/maofan-daily.json')) ?? parse(fs.readfile('/etc/maofan/daily-stats.json'));
+let daily_raw = parse(fs.readfile('/tmp/maofan-daily.json'));
 let known_map = (type(daily_raw?.known_clients) == 'object') ? daily_raw.known_clients : {};
 
 let neigh_clients = {};
@@ -251,7 +251,7 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 // Load custom device names, icons & access overrides from /etc/config/maofan
 let custom_devices = {};
 function format_custom_access(val) {
-	if (val == 'wired') return '有线';
+	if (val == 'wired') return 'Wired';
 	if (val == 'wifi') return 'Wi-Fi';
 	if (val == '2.4g') return 'Wi-Fi · 2.4 GHz';
 	if (val == '5g') return 'Wi-Fi · 5 GHz';
@@ -298,7 +298,7 @@ function format_wifi_encryption(enc) {
 	if (type(enc) != 'object')
 		return null;
 	if (!enc.enabled)
-		return '无加密';
+		return 'No encryption';
 	let wpa = type(enc.wpa) == 'array' ? enc.wpa : [];
 	let auth = type(enc.authentication) == 'array' ? enc.authentication : [];
 	let has1 = false, has2 = false, has3 = false;
@@ -342,7 +342,7 @@ function format_wifi_encryption(enc) {
 		if (index(d, 'wep') >= 0)
 			return 'WEP';
 	}
-	return '已加密';
+	return 'Encrypted';
 }
 
 function radio_sort_tier(r) {
@@ -482,23 +482,22 @@ function collect_features() {
 
 	let offload;
 	if (hnat_hook == 'enabled')
-		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
+		offload = { enabled: true, mode: 'hw' };
 	else if (ta_has_fp && (ta_fp == 'none' || ta_fp == '0' || ta_fp == 'off' || ta_fp == 'disabled'))
-		offload = { enabled: false, mode: 'off', label: '未开启加速' };
-	else if (fw_hw || mtk_hnat_on || ta_fp == 'hw' || ta_other_hnat || ta_fp == 'flow_offloading_hw' || (ta_fp == 'flow_offloading' && ta_fo_hw))
-		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
+		offload = { enabled: false, mode: 'off' };
+	else if ((fw_sw && fw_hw) || mtk_hnat_on || ta_fp == 'hw' || ta_other_hnat || ta_fp == 'flow_offloading_hw' || (ta_fp == 'flow_offloading' && ta_fo_hw))
+		offload = { enabled: true, mode: 'hw' };
 	else if (index(ta_fp, 'shortcut_fe') >= 0 || ta_fp == 'sfe' || ta_fp == 'fast_classifier')
-		offload = { enabled: true, mode: 'sfe', label: 'SFE 加速' };
+		offload = { enabled: true, mode: 'sfe' };
 	else if (fw_sw || ta_fp == 'flow_offloading' || ta_fp == 'sw')
-		offload = { enabled: true, mode: 'sw', label: '软件流量卸载' };
+		offload = { enabled: true, mode: 'sw' };
 	else
-		offload = { enabled: false, mode: 'off', label: '未开启加速' };
+		offload = { enabled: false, mode: 'off' };
 
 	let cca = lc(trim(fs.readfile('/proc/sys/net/ipv4/tcp_congestion_control') ?? ''));
 	let congestion = {
 		enabled: cca == 'bbr' || cca == 'bbr2' || cca == 'bbr3',
-		algo: cca || null,
-		label: cca ? (uc(cca) + (index(cca, 'bbr') == 0 ? ' 拥塞控制' : ' 算法')) : null
+		algo: cca || null
 	};
 
 	// When TurboACC explicitly configures fullcone, follow it instead of stale firewall.@defaults[0].fullcone
@@ -535,7 +534,7 @@ if (ct_file) {
 	ct_file.close();
 }
 if (features?.offload)
-	features.offload.hw_flows = has_hw_offload_flows;
+	features.offload.hw_flows = ct_file ? has_hw_offload_flows : null;
 
 // Build verified online clients list:
 // 1) All currently associated Wi-Fi stations (iwinfo assoclist) are guaranteed online
@@ -622,7 +621,7 @@ for (let mac, client in online_map) {
 		state: client.state,
 		online: true,
 		last_seen: now,
-		access: format_custom_access(cust?.access) ?? (w ? ('Wi-Fi · ' + w.band) : '有线／待识别'),
+		access: format_custom_access(cust?.access) ?? (w ? ('Wi-Fi · ' + w.band) : 'Wired / unknown'),
 		signal: w?.signal ?? null,
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
@@ -927,7 +926,7 @@ function collect_usb_ports() {
 			let port_num = +(split(parts[1], '.')[0]);
 			let prod = read_str(p + '/product');
 			let mfg = read_str(p + '/manufacturer');
-			let label = prod ? (mfg && index(lc(prod), lc(mfg)) < 0 ? (mfg + ' ' + prod) : prod) : (mfg ?? ('USB 设备 ' + name));
+			let label = prod ? (mfg && index(lc(prod), lc(mfg)) < 0 ? (mfg + ' ' + prod) : prod) : (mfg ?? ('USB ' + name));
 			push(attached, {
 				name,
 				bus,
@@ -985,13 +984,13 @@ function collect_usb_ports() {
 let usb_ports = collect_usb_ports();
 
 // Detect nlbwmon accounting cycle label
-let nlbw_period = '本期';
+let nlbw_period = 'Current period';
 cfg.foreach('nlbwmon', 'nlbwmon', (s) => {
 	let iv = trim('' + (s.database_interval ?? ''));
 	if (iv == '1' || match(iv, /^(\d+-\d+-\d+\/1m|\d+)$/))
-		nlbw_period = '本月';
+		nlbw_period = 'This month';
 	else if (iv == '1d')
-		nlbw_period = '今日';
+		nlbw_period = 'Today';
 });
 
 // Read 7-day daily ledger from RAM (fallback to flash)
@@ -1137,7 +1136,7 @@ for (let mac in keys(offline_candidates)) {
 		online: false,
 		last_seen: last_seen,
 		custom_access: cust?.access ?? null,
-		access: format_custom_access(cust?.access) ?? known.access ?? '历史记录',
+		access: format_custom_access(cust?.access) ?? known.access ?? 'History',
 		signal: null,
 		wireless: null,
 		dhcp_expires: lease?.expires ?? null,
@@ -1155,9 +1154,9 @@ sort(offline_list, (a, b) => {
 	return tb - ta;
 });
 
-let stun_host = cfg.get('maofan', 'main', 'stun_host') ?? 'stun6.gou.fan';
+let stun = stun_endpoint(cfg);
 let raw_nat = parse(fs.readfile('/tmp/maofan-nat.json'));
-function match_wan_nat(raw_n, w, shost) {
+function match_wan_nat(raw_n, w) {
 	if (!raw_n || type(raw_n) != 'object' || !w)
 		return null;
 	let entry = raw_n.wans?.[w.name];
@@ -1165,7 +1164,7 @@ function match_wan_nat(raw_n, w, shost) {
 		entry = raw_n;
 	if (!entry || type(entry) != 'object')
 		return null;
-	if (entry.wan_ip != w.ip || entry.device != w.device || entry.server != shost)
+	if (entry.wan_ip != w.ip || entry.device != w.device || !stun || entry.server != stun.host || entry.port != stun.port)
 		return null;
 	return entry;
 }
@@ -1204,7 +1203,7 @@ if (!accounting_available && (
 )) {
 	accounting_available = true;
 	accounting_source = 'conntrack';
-	nlbw_period = '近 7 天';
+	nlbw_period = 'Last 7 days';
 	for (let mac, series in daily_by_mac) {
 		let rx7 = 0, tx7 = 0;
 		for (let pt in series) {
@@ -1218,11 +1217,9 @@ if (!accounting_available && (
 
 let wans_out = [];
 for (let w in wan_info.wans) {
-	let wlat = (cache_valid && cache.wan_latencies?.[w.name]?.ip == w.gateway)
-		? cache.wan_latencies[w.name].ms
-		: ((cache_valid && w.name == iface && cache.gateway_latency_ip == w.gateway) ? cache.gateway_latency_ms : null);
+	let wlat = gateway_latency(cache_valid ? cache : null, w, iface);
 	let wrate = cache_valid ? (cache.wan_rates?.[w.name] ?? null) : null;
-	let wnat = match_wan_nat(raw_nat, w, stun_host);
+	let wnat = match_wan_nat(raw_nat, w);
 	push(wans_out, {
 		name: w.name,
 		label: w.label,
@@ -1356,18 +1353,14 @@ let response = {
 	ports,
 	usb_ports,
 	nat,
+	stun,
 	nat_running: fs.access('/tmp/maofan-nat.lock'),
-	update: {
-		enabled: (cfg.get('maofan', 'main', 'update_check') ?? '1') != '0',
-		url: trim(cfg.get('maofan', 'main', 'update_url') ?? '') || 'https://mao.fan/openwrt/theme/latest.json'
-	},
 	settings: {
 		wan: trim('' + (cfg.get('maofan', 'main', 'wan') ?? 'auto')) || 'auto',
 		nav_layout: lc(trim('' + (cfg.get('maofan', 'main', 'nav_layout') ?? 'side'))) == 'top' ? 'top' : 'side',
 		temp_layout: lc(trim('' + (cfg.get('maofan', 'main', 'temp_layout') ?? 'grid'))) == 'stack' ? 'stack' : 'grid',
 		brand_title: trim('' + (cfg.get('maofan', 'main', 'brand_title') ?? '')),
-		wallpaper_mode: lc(trim('' + (cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'bing'))) || 'bing',
-		update_check: (cfg.get('maofan', 'main', 'update_check') ?? '1') != '0',
+		wallpaper_mode: lc(trim('' + (cfg.get('maofan', 'main', 'wallpaper_mode') ?? 'gradient'))) || 'gradient',
 		interfaces: map(
 			filter(wan_info.dump_list ?? [], item => item?.interface && item.interface != 'loopback'),
 			item => ({
