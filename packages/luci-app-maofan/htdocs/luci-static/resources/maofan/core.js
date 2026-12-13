@@ -44,14 +44,13 @@ function ipStatus(wan, nat, now) {
 	return { kind: 'muted', text: _('Could not verify public IPv4', 'maofan') };
 }
 
-// A bypass router (旁路由) has no WAN link; the LAN interface carries the
-// uplink instead. Keep every WAN-labelled string in one place so the
-// dashboard can follow the effective uplink role.
+// A bridged AP can have its default route on LAN. This only describes
+// the link, not the router's operating mode or public Internet reachability.
 function uplink(wan) {
 	var w = wan || {};
 	var role = w.role === 'lan' ? 'lan' : 'wan';
 	var bypass = role === 'lan' && !!w.bypass;
-	var name = role === 'lan' ? 'LAN' : 'WAN';
+	var name = role === 'lan' ? 'LAN' : (w.name === 'wwan' ? 'WWAN' : 'WAN');
 	var up = !!w.up;
 	return {
 		role: role,
@@ -66,7 +65,7 @@ function uplink(wan) {
 		ipLabel: name + ' IPv4',
 		proto: bypass ? _('LAN uplink', 'maofan') : (role === 'lan' ? _('LAN access', 'maofan') : null),
 		natTitle: bypass ? _('Upstream NAT', 'maofan') : _('NAT type', 'maofan'),
-		natNote: bypass ? _('Uplink', 'maofan') : _('WAN port', 'maofan')
+		natNote: name === 'WAN' ? _('WAN port', 'maofan') : _('Uplink', 'maofan')
 	};
 }
 
@@ -161,16 +160,19 @@ function bytes(v) {
 	return (v / 1024).toFixed(0) + ' KB';
 }
 
-function summarizeWans(wans, fallbackWan) {
+function summarizeWans(wans, fallbackWan, selectedName) {
 	var list = Array.isArray(wans) && wans.length
 		? wans
 		: (fallbackWan ? [fallbackWan] : []);
 	var online = 0;
 	var offlineNames = [];
 	var primary = null;
+	var selected = null;
 	list.forEach(function(w) {
 		if (!w)
 			return;
+		if (list.length > 1 && selectedName && w.name === selectedName)
+			selected = w;
 		if (w.up) {
 			online++;
 			if (!primary)
@@ -191,27 +193,11 @@ function summarizeWans(wans, fallbackWan) {
 		online: online,
 		offlineNames: offlineNames,
 		state: state,
-		primary: primary
+		primary: primary,
+		// Only a click can pin a tab. Auto follows the current metric order.
+		selectedName: selected ? selected.name : null,
+		active: selected || primary
 	};
-}
-
-function pickActiveWan(wans, selectedName, fallbackWan) {
-	var list = Array.isArray(wans) && wans.length
-		? wans
-		: (fallbackWan ? [fallbackWan] : []);
-	if (!list.length)
-		return fallbackWan || null;
-	if (selectedName) {
-		for (var i = 0; i < list.length; i++) {
-			if (list[i] && list[i].name === selectedName)
-				return list[i];
-		}
-	}
-	for (var j = 0; j < list.length; j++) {
-		if (list[j] && list[j].up)
-			return list[j];
-	}
-	return list[0];
 }
 
 // UCI expresses intent. Only a HW_OFFLOAD entry is positive evidence of traffic.
@@ -247,6 +233,5 @@ return baseclass.extend({
 	rateParts: rateParts,
 	rate: rate,
 	bytes: bytes,
-	summarizeWans: summarizeWans,
-	pickActiveWan: pickActiveWan
+	summarizeWans: summarizeWans
 });

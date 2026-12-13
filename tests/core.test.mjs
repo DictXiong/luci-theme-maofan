@@ -113,9 +113,25 @@ const dualDown = core.summarizeWans([
 assert.equal(dualDown.state, 'down');
 assert.equal(dualDown.online, 0);
 
-assert.equal(core.pickActiveWan(dualPartial.list, 'wan1', null).name, 'wan1');
-assert.equal(core.pickActiveWan(dualPartial.list, 'missing', null).name, 'wan2');
-assert.equal(core.pickActiveWan(dualPartial.list, null, null).name, 'wan2');
-assert.equal(core.pickActiveWan(null, null, { name: 'wan', up: true }).name, 'wan');
+// Auto follows the routed uplink across WISP failover and preference changes.
+// A user may still inspect a disconnected backup until it leaves the list.
+const wired = { name: 'wan', up: true, proto: 'dhcp' };
+const radio = { name: 'wwan', up: true, proto: 'static' };
+let summary = core.summarizeWans([wired, radio]);
+assert.equal(summary.active, wired);
+assert.equal(summary.selectedName, null);
+summary = core.summarizeWans([{ ...wired, up: false }, radio], null, summary.selectedName);
+assert.equal(summary.active, radio);
+assert.equal(core.uplink(summary.active).ipLabel, 'WWAN IPv4');
+assert.equal(core.uplink(summary.active).natNote, 'Uplink');
+summary = core.summarizeWans([radio, wired], null, summary.selectedName);
+assert.equal(summary.active, radio);
+summary = core.summarizeWans([wired, radio], null, summary.selectedName);
+assert.equal(summary.active, wired);
+assert.equal(core.summarizeWans(dualPartial.list, null, 'wan1').active.name, 'wan1');
+assert.equal(core.summarizeWans(dualPartial.list, null, 'missing').active.name, 'wan2');
+assert.equal(core.summarizeWans([wired], null, 'wwan').selectedName, null);
+assert.equal(core.summarizeWans(null, radio).active, radio);
+assert.equal(core.summarizeWans([]).active, null);
 
 console.log('Passed public-address, freshness, WAN isolation, uplink role labels, counter reset, CPU, rateParts, multi-WAN and history merge checks');

@@ -9,6 +9,7 @@ This fork of [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-t
 Fresh Full installations select MaoFan. Upgrades that keep settings retain the current language and the selected theme when it is still installed. Switch under **System → System → Language and Style**. Selecting Glass restores the native overview and stops the MaoFan collector.
 
 - The dashboard covers uplinks, ports, clients, live connections and traffic. It reuses the wrtmesh topology and peer client view and links to Wireless WAN when those menus are available to the user. **Status → Overview** remains available.
+- Uplink details follow the online interface with the lowest route metric. Select another tab to inspect a backup link, then select the preferred one to resume automatic display. This leaves routing unchanged. A bridged AP using LAN for its upstream shows “LAN uplink”.
 - MaoFan follows the LuCI language with English source strings and a Simplified Chinese catalog. Choose a built-in gradient or local images under `/www/luci-static/maofan/background/` for the login screen.
 - Save device labels, icons and appearance in `/etc/config/maofan`. Manage leases on the native DHCP page. The theme leaves DHCP, firewall and kernel accounting settings alone.
 - The collector runs only while the theme is selected. History lives in RAM until reboot. Per-device counters require kernel accounting or nlbwmon. Disable collection with `maofan.main.collector` or opt into gateway latency probes with `maofan.main.probe_gateway`.

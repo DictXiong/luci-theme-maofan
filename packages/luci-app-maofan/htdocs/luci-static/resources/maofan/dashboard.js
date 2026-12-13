@@ -2387,10 +2387,10 @@ function mount(root, api) {
 		setText(ui.modelEl, modelName);
 		ui.modelEl.title = modelName;
 
-		var wanSummary = core.summarizeWans(s.wans, s.wan);
+		var wanSummary = core.summarizeWans(s.wans, s.wan, selectedWanName);
 		var isMultiWan = wanSummary.total > 1;
-		var activeWan = core.pickActiveWan(wanSummary.list, selectedWanName, s.wan) || s.wan;
-		selectedWanName = activeWan ? activeWan.name : null;
+		var activeWan = wanSummary.active;
+		selectedWanName = wanSummary.selectedName;
 		var activeNat = isMultiWan
 			? (activeWan && activeWan.nat)
 			: ((activeWan && activeWan.nat !== undefined) ? activeWan.nat : s.nat);
@@ -2412,7 +2412,7 @@ function mount(root, api) {
 			statusWanText = uplink.status;
 		}
 		setText(ui.statusWanText, statusWanText);
-		setText(ui.wanIpLabel, isMultiWan ? 'WAN IPv4' : uplink.ipLabel);
+		setText(ui.wanIpLabel, uplink.ipLabel);
 		setText(ui.natTitleEl, isMultiWan ? _('NAT type', 'maofan') : uplink.natTitle);
 		setText(ui.statusDevText, _('Online clients: %d', 'maofan').format((s.clients || []).length));
 		setText(ui.statusUptimeText, (_('Uptime', 'maofan') + ' ') + formatUptime(s.uptime));
@@ -2512,15 +2512,15 @@ function mount(root, api) {
 		// Hardware ports full-width bar
 		updatePorts(s.ports, s.usb_ports);
 
-		// Internet info (PPPoE = green, DHCP/Static = yellow, offline = red)
+		// An active DHCP or static uplink is as healthy as PPPoE.
 		if (isMultiWan) {
 			var tabsSig = wanSummary.list.map(function(w) {
-				return w.name + ':' + (w.up ? 1 : 0) + ':' + (w.name === selectedWanName ? 1 : 0);
+				return w.name + ':' + (w.up ? 1 : 0) + ':' + (w === activeWan ? 1 : 0);
 			}).join('|');
 			if (ui.wanTabsEl.dataset.sig !== tabsSig) {
 				ui.wanTabsEl.dataset.sig = tabsSig;
 				ui.wanTabsEl.replaceChildren.apply(ui.wanTabsEl, wanSummary.list.map(function(w) {
-					var active = w.name === selectedWanName;
+					var active = w === activeWan;
 					var btn = el('button', 'mf-seg-btn mf-wan-tab-btn' + (active ? ' is-active' : ''));
 					btn.type = 'button';
 					btn.title = w.name + (w.up ? (' ' + _('(online)', 'maofan')) : (' ' + _('(offline)', 'maofan')));
@@ -2529,7 +2529,7 @@ function mount(root, api) {
 						el('span', '', w.label || w.name)
 					]);
 					btn.onclick = function() {
-						selectedWanName = w.name;
+						selectedWanName = w === wanSummary.primary ? null : w.name;
 						if (latest)
 							updateView(latest);
 					};
@@ -2542,9 +2542,7 @@ function mount(root, api) {
 		}
 
 		var wanUp = !!(activeWan && activeWan.up);
-		var isPppoe = String((activeWan && activeWan.proto) || '').toLowerCase() === 'pppoe';
 		ui.wanProtoPill.classList.toggle('is-down', !wanUp);
-		ui.wanProtoPill.classList.toggle('is-warn', wanUp && !isPppoe && !uplink.bypass);
 		ui.wanProtoDot.classList.toggle('is-up', wanUp);
 		setText(ui.wanProtoText, !wanUp ? _('No connection', 'maofan') : (uplink.proto || formatWanProto(activeWan && activeWan.proto)));
 		ui.wanProtoPill.title = uplink.role === 'lan'

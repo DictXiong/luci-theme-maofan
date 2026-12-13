@@ -8,7 +8,7 @@ msgstr "仪表盘"
 
 msgctxt "maofan"
 msgid "(LAN uplink ·"
-msgstr "（旁路由模式 ·"
+msgstr "（LAN 上联 ·"
 
 msgctxt "maofan"
 msgid "(low space)"
@@ -128,7 +128,7 @@ msgstr "自动"
 
 msgctxt "maofan"
 msgid "Automatic (one or more WANs, or LAN uplink)"
-msgstr "自动识别（推荐：支持单/多 WAN 与旁路由）"
+msgstr "自动识别（单个或多个 WAN、LAN 上联）"
 
 msgctxt "maofan"
 msgid "Automatic refresh paused"
@@ -264,7 +264,7 @@ msgstr "拥塞控制"
 
 msgctxt "maofan"
 msgid "Connected"
-msgstr "网络正常"
+msgstr "已连接"
 
 msgctxt "maofan"
 msgid "Connected ·"
@@ -428,7 +428,7 @@ msgstr "查看明细 ›"
 
 msgctxt "maofan"
 msgid "Detect WAN interfaces automatically, fall back to a LAN uplink or specify the interfaces below."
-msgstr "自动识别单/多 WAN，旁路由自动回退到 LAN，也可手动指定接口。"
+msgstr "自动识别 WAN 接口，没有可用 WAN 时尝试 LAN 上联，也可手动指定接口。"
 
 msgctxt "maofan"
 msgid "Detect automatically (default)"
@@ -760,15 +760,15 @@ msgstr "内网网段"
 
 msgctxt "maofan"
 msgid "LAN uplink"
-msgstr "旁路由"
+msgstr "LAN 上联"
 
 msgctxt "maofan"
 msgid "LAN uplink online"
-msgstr "旁路由 · 已联网"
+msgstr "LAN 上联已连接"
 
 msgctxt "maofan"
 msgid "LAN uplink ·"
-msgstr "旁路由：经 LAN 口接入上游网络 ·"
+msgstr "LAN 上联 ·"
 
 msgctxt "maofan"
 msgid "Laptop"
@@ -980,7 +980,7 @@ msgstr "未获取地址"
 
 msgctxt "maofan"
 msgid "No connection"
-msgstr "未联网"
+msgstr "未连接"
 
 msgctxt "maofan"
 msgid "No devices connected"
@@ -1740,7 +1740,7 @@ msgstr "小时前 ·"
 
 msgctxt "maofan"
 msgid "lan (force LAN uplink)"
-msgstr "lan（强制旁路由模式）"
+msgstr "lan（指定 LAN 上联）"
 
 msgctxt "maofan"
 msgid "matching connections"

@@ -3558,11 +3558,6 @@ html:not(:lang(zh)) .mf-hw-card {
 	white-space: nowrap;
 }
 
-.mf-inet-pill.is-warn {
-	background: var(--mf-warn-bg);
-	color: var(--mf-warn-fg);
-}
-
 .mf-inet-pill.is-down {
 	background: var(--mf-danger-bg);
 	color: var(--mf-danger-fg);

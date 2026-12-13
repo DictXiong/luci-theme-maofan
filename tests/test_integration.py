@@ -83,6 +83,8 @@ class IntegrationTests(unittest.TestCase):
                 for text in re.findall(r"_\('([^']+)', 'maofan'\)", file.read_text()):
                     self.assertIn(text, known, file)
         self.assertIn('MaoFan dashboard', known)
+        self.assertIn('LAN', known['LAN uplink online'])
+        self.assertNotIn('旁路由', known['LAN uplink'])
 
     def test_manual_stun_on_loopback(self):
         # A local RFC 5389 MAPPED-ADDRESS response exercises the native helper.
