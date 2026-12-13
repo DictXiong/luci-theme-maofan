@@ -48,4 +48,6 @@ for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 
 安装 Playwright 和 Chromium 后，运行 `node tests/dashboard-browser.cjs` 可用模拟数据验证端口、频段筛选、键盘操作和窄屏布局。测试会拦截页面的全部请求，无需登录路由器。
 
+在已启用 MaoFan、已生成首条历史记录且安装了 `jq` 的 OpenWrt 实例上，运行 `sh tests/collector-smoke.sh`。该测试只读，跨越至少一次 30 秒的客户端刷新周期，检查采集进程是否重启、历史采样是否持续更新。
+
 上游版本和引用的 LuCI 代码采用 Apache-2.0 许可。详见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。

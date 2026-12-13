@@ -856,12 +856,21 @@ while (running) {
 	}
 
 	// 3. Per-device accounting rate, known-client roster & daily stats
+	// The initial probe, conntrack and daily accounting can all request the
+	// same roster in one tick. Use one scan with this tick's uplink state.
+	let roster_result = null;
+	let refresh_roster = () => {
+		if (roster_result === null)
+			roster_result = poll_known_clients(now, wan_info);
+		return roster_result;
+	};
+
 	// Probe nlbwmon availability once on start (and re-check every 5 min if absent).
 	if (mono != null && (!nlbw_probe_done || (!nlbw_available && (mono - last_nlbw_check_mono) >= 300))) {
 		last_nlbw_check_mono = mono;
 		nlbw_probe_done = true;
 		if (!length(keys(lan_ip_to_mac)))
-			poll_known_clients(now, wan_info);
+			refresh_roster();
 		let probe = read_nlbw_totals();
 		if (probe != null) {
 			if (accounting_source != 'nlbwmon') {
@@ -887,7 +896,7 @@ while (running) {
 		ct_live_interval = ct_gap;
 		if ((mono - ct_last_poll_mono) >= ct_gap) {
 			if (!length(keys(lan_ip_to_mac)))
-				poll_known_clients(now);
+				refresh_roster();
 			ct_last_poll_mono = mono;
 			if (poll_conntrack_accounting(mono, now) && !nlbw_available)
 				accounting_source = 'conntrack';
@@ -897,7 +906,7 @@ while (running) {
 	let eff_dev_interval = (accounting_source == 'conntrack') ? CT_DEVICE_INTERVAL : DEVICE_INTERVAL;
 	if (mono != null && (mono - last_device_poll_mono) >= eff_dev_interval) {
 		last_device_poll_mono = mono;
-		let roster_changed = poll_known_clients(now);
+		let roster_changed = refresh_roster();
 		let totals = null;
 		if (nlbw_available) {
 			totals = read_nlbw_totals();
