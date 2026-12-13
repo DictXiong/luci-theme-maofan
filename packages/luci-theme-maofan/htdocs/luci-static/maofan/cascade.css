@@ -1872,3 +1872,142 @@ html[data-darkmode="true"] .airoha-page {
 		font-weight: 600;
 	}
 }
+
+/* LuCI renders the four diagnostic tools in one table row outside a section.
+ * Reflow the controls without putting an overflow clip around the IPv6 menus. */
+body[data-page="admin-network-diagnostics"] .table:has(.diag-action),
+body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
+	display: block;
+}
+
+#view .tr:has(> .td > .diag-action) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+	gap: 12px;
+}
+
+#view .tr > .td:has(> .diag-action) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	padding: 0 0 12px;
+	overflow: visible;
+}
+
+#view .td:has(> .diag-action) > :is(input, select),
+#view .diag-action > .cbi-button {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+}
+
+.zonebadge.zonebadge-empty {
+	color: var(--mf-muted);
+	border-color: var(--mf-border);
+}
+
+/* Wide tables can exceed the content area even on tablets with a sidebar. */
+@media (max-width: 1200px) {
+	.cbi-section:has(> .table) {
+		overflow-x: auto;
+	}
+}
+
+@media (max-width: 1100px) {
+	/* Each interface is already a self-contained group of status and actions. */
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) > .table,
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) > .table > tbody {
+		display: block;
+	}
+
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+		padding: 14px 0;
+		border-bottom: 1px solid var(--mf-border);
+	}
+
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row > .td {
+		display: block;
+		min-width: 0;
+		width: auto;
+		padding: 0;
+		border-bottom: 0;
+		white-space: normal;
+	}
+
+	/* form.js sets both widths inline from desktop button measurements. */
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .td.cbi-section-actions {
+		min-width: 0 !important;
+		width: auto !important;
+	}
+
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .cbi-section-actions > div {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	:is(#cbi-network-interface, #cbi-network-device, #cbi-firewall-zone) .cbi-section-actions .cbi-button {
+		min-width: 0;
+		margin: 0;
+	}
+
+	#cbi-firewall-zone .cbi-section-actions > div:has(> .drag-handle) {
+		grid-template-columns: auto repeat(2, minmax(0, 1fr));
+	}
+
+	#cbi-network-interface .ifacebox {
+		box-sizing: border-box;
+		margin: 0;
+		width: 100%;
+		max-width: none;
+	}
+
+	#cbi-network-interface .td[data-name="_ifacestat"] .nowrap {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-titles,
+	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-descr {
+		/* Keep the native headers available to assistive technology. */
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	:is(#cbi-network-device, #cbi-firewall-zone) .tr.cbi-section-table-row > .td[data-title] {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		align-items: center;
+		gap: 8px;
+		overflow-wrap: anywhere;
+	}
+
+	:is(#cbi-network-device, #cbi-firewall-zone) .td[data-title]::before {
+		content: attr(data-title);
+		color: var(--mf-muted);
+		font-size: 12px;
+	}
+
+	#cbi-firewall-zone .tr.cbi-section-table-row > .td[data-name="_info"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (min-width: 520px) and (max-width: 1100px) {
+	#cbi-network-interface .tr.cbi-section-table-row {
+		grid-template-columns: 32% minmax(0, 1fr);
+	}
+
+	#cbi-network-interface .cbi-section-actions {
+		grid-column: 1 / -1;
+	}
+
+	#cbi-network-interface .cbi-section-actions > div {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}

@@ -46,7 +46,7 @@ node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
 
-安装 Playwright 和 Chromium 后，运行 `node tests/dashboard-browser.cjs` 可用模拟数据验证端口、频段筛选、键盘操作和窄屏布局。测试会拦截页面的全部请求，无需登录路由器。
+安装 Playwright 和 Chromium 后，运行 `node tests/dashboard-browser.cjs` 可用模拟数据验证端口、频段筛选、键盘操作和窄屏布局。测试还会检查网络诊断、接口、设备和防火墙区域的操作按钮在切换屏幕宽度后是否可见。测试会拦截页面的全部请求，无需登录路由器。
 
 在已启用 MaoFan、已生成首条历史记录且安装了 `jq` 的 OpenWrt 实例上，运行 `sh tests/collector-smoke.sh`。该测试只读，跨越至少一次 30 秒的客户端刷新周期，检查采集进程是否重启、历史采样是否持续更新。
 

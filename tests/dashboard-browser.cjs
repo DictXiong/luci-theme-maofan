@@ -11,6 +11,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.join(__dirname, '../packages/luci-app-maofan/htdocs/luci-static/resources/maofan');
+const media = path.join(__dirname, '../packages/luci-theme-maofan/htdocs/luci-static/maofan');
 const read = name => readFileSync(path.join(root, name), 'utf8');
 const bands = ['2.4 GHz', '5 GHz', '6 GHz'];
 const links = bands.map((band, id) => ({
@@ -28,6 +29,41 @@ function station(name, index, selected) {
 	};
 }
 
+async function checkNativeControls(page) {
+	// Mirrors the relevant LuCI markup. form.js pins action cells to a measured
+	// desktop width that can outlive a resize, even when the buttons wrap.
+	const diagnostics = ['IPv4 Ping', 'IPv4 Traceroute', 'Nslookup', 'Arp-scan'];
+	const controls = diagnostics.map(text => `<td class="td"><input type="text" value="example.net">
+		<span class="diag-action"><button class="cbi-button">${text}</button></span></td>`).join('');
+	const sections = ['network-interface', 'network-device', 'firewall-zone'].map(name => `
+		<div class="cbi-section cbi-tblsection" id="cbi-${name}">
+			<table class="table cbi-section-table"><tr class="tr cbi-section-table-row">
+				<td class="td cbi-value-field" data-title="Device">br-lan</td>
+				<td class="td cbi-section-actions" style="width: 700px; min-width: 700px"><div>
+					<button class="cbi-button">Edit</button><button class="cbi-button">Delete</button>
+				</div></td>
+			</tr></table>
+		</div>`).join('');
+	await page.goto('http://dashboard.invalid/native');
+	await page.locator('#view').evaluate((view, html) => { view.innerHTML = html; },
+		`<table class="table"><tr class="tr">${controls}</tr></table>${sections}`);
+	assert.equal(await page.locator('#view button').count(), 10);
+	for (const width of [1024, 801, 530, 390, 320]) {
+		await page.setViewportSize({ width, height: 860 });
+		const clipped = await page.evaluate(() => {
+			const failed = [];
+			if (document.documentElement.scrollWidth > innerWidth) failed.push('viewport');
+			for (const el of document.querySelectorAll('#view button, #view input, #view .cbi-section')) {
+				const box = el.getBoundingClientRect();
+				if (!box.width || box.left < 0 || box.right > innerWidth || el.scrollWidth > el.clientWidth + 2)
+					failed.push(el.id || el.textContent || el.tagName);
+			}
+			return failed;
+		});
+		assert.deepEqual(clipped, [], 'native controls at ' + width);
+	}
+}
+
 async function run(browser) {
 	const page = await browser.newPage();
 	page.setDefaultTimeout(5000);
@@ -37,6 +73,11 @@ async function run(browser) {
 		const url = new URL(route.request().url());
 		if (url.href === 'http://dashboard.invalid/')
 			return route.fulfill({ contentType: 'text/html', body: '<main id="maincontent"></main>' });
+		if (url.href === 'http://dashboard.invalid/native')
+			return route.fulfill({ contentType: 'text/html', body: `<!doctype html><link rel="stylesheet" href="/cascade.css">
+				<body data-page="admin-network-diagnostics"><div id="maincontent" class="container"><div id="view"></div></div></body>` });
+		if (['/cascade.css', '/bootstrap.css'].includes(url.pathname))
+			return route.fulfill({ contentType: 'text/css', body: readFileSync(path.join(media, url.pathname)) });
 		if (url.pathname === '/resources/maofan/dashboard.css')
 			return route.fulfill({ contentType: 'text/css', body: read('dashboard.css') });
 		errors.push(url.origin + url.pathname);
@@ -96,6 +137,7 @@ async function run(browser) {
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
 	await page.evaluate(() => window.unmount());
+	await checkNativeControls(page);
 	assert.deepEqual(errors, []);
 }
 
@@ -103,7 +145,7 @@ async function run(browser) {
 	const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || undefined });
 	try {
 		await run(browser);
-		console.log('PASS dashboard layout, MLO filters, keyboard access and refresh');
+		console.log('PASS dashboard layout, MLO filters, keyboard access, refresh and native LuCI controls');
 	} finally {
 		await browser.close();
 	}
