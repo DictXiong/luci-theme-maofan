@@ -1,6 +1,7 @@
 'use strict';
 import * as fs from 'fs';
 import { cursor } from 'uci';
+import { format_custom_access } from './links.uc';
 
 const ALLOWED_ICONS = {
 	'': true,
@@ -20,15 +21,6 @@ const ALLOWED_ICONS = {
 	iot: true,
 	router: true,
 	devices: true
-};
-
-const ALLOWED_ACCESS = {
-	'': true,
-	auto: true,
-	wired: true,
-	wifi: true,
-	'2.4g': true,
-	'5g': true
 };
 
 let req = null;
@@ -75,7 +67,7 @@ if (!ALLOWED_ICONS[icon])
 	icon = 'auto';
 
 let access = type(req.access) == 'string' ? lc(trim(req.access)) : 'auto';
-if (!ALLOWED_ACCESS[access])
+if (!format_custom_access(access))
 	access = 'auto';
 
 let section_id = 'd_' + replace(mac, /:/g, '');

@@ -1,6 +1,7 @@
 'use strict';
 import * as fs from 'fs';
 import { cursor } from 'uci';
+import { format_custom_access } from './links.uc';
 
 const ALLOWED_ICONS = {
 	phone: true,
@@ -18,13 +19,6 @@ const ALLOWED_ICONS = {
 	iot: true,
 	router: true,
 	devices: true
-};
-
-const ALLOWED_ACCESS = {
-	wired: true,
-	wifi: true,
-	'2.4g': true,
-	'5g': true
 };
 
 let action = ARGV[0] ?? 'export';
@@ -92,7 +86,7 @@ if (action == 'export') {
 			item.name = trim(s.name);
 		if (type(s.icon) == 'string' && ALLOWED_ICONS[lc(trim(s.icon))])
 			item.icon = lc(trim(s.icon));
-		if (type(s.access) == 'string' && ALLOWED_ACCESS[lc(trim(s.access))])
+		if (type(s.access) == 'string' && format_custom_access(lc(trim(s.access))))
 			item.access = lc(trim(s.access));
 		if (item.name || item.icon || item.access)
 			push(devices, item);
@@ -218,7 +212,7 @@ if (action == 'import') {
 			if (!ALLOWED_ICONS[icon])
 				icon = '';
 			let access = type(item.access) == 'string' ? lc(trim(item.access)) : '';
-			if (!ALLOWED_ACCESS[access])
+			if (!format_custom_access(access))
 				access = '';
 			if (!length(name) && !length(icon) && !length(access))
 				continue;

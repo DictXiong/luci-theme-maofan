@@ -2094,13 +2094,15 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	});
 
 	var editAccessSelect = el('select', 'mf-dr-select');
-	[
+	var accessOptions = [
 		['auto', _('Detect automatically (default)', 'maofan')],
 		['wired', _('Wired', 'maofan')],
 		['wifi', _('Wi-Fi (AP / Mesh)', 'maofan')],
 		['2.4g', 'Wi-Fi · 2.4 GHz'],
-		['5g', 'Wi-Fi · 5 GHz']
-	].forEach(function(pair) {
+		['5g', 'Wi-Fi · 5 GHz'],
+		['6g', 'Wi-Fi · 6 GHz']
+	];
+	accessOptions.forEach(function(pair) {
 		var opt = el('option', '', pair[1]);
 		opt.value = pair[0];
 		editAccessSelect.appendChild(opt);
@@ -2378,8 +2380,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			setText(durationBadge, (_('Last seen:', 'maofan') + ' ') + formatLastSeenText(c.last_seen, item.nowSec));
 		} else if (w) {
 			accessBadge.className = 'mf-badge-sm info';
-			var genLabel = w.wifi_gen ? (w.wifi_gen + ' · ') : 'Wi-Fi · ';
-			setText(accessBadge, genLabel + w.band);
+			var band = core.stationBand(w);
+			setText(accessBadge, (w.wifi_gen || 'Wi-Fi') + (band ? ' · ' + band : ''));
 			if (w.connected_time != null) {
 				durationBadge.style.display = '';
 				setText(durationBadge, (_('Connected', 'maofan') + ' ') + formatDuration(w.connected_time));
@@ -2388,10 +2390,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			}
 		} else if (c.custom_access && c.custom_access !== 'wired') {
 			accessBadge.className = 'mf-badge-sm info';
-			var custAccLabel = c.custom_access === '5g'
-				? 'Wi-Fi · 5 GHz'
-				: (c.custom_access === '2.4g' ? 'Wi-Fi · 2.4 GHz' : _('Wireless access', 'maofan'));
-			setText(accessBadge, custAccLabel);
+			var spec = accessOptions.find(function(pair) { return pair[0] === c.custom_access; });
+			setText(accessBadge, spec ? spec[1] : _('Wireless access', 'maofan'));
 			durationBadge.style.display = 'none';
 		} else {
 			accessBadge.className = 'mf-badge-sm muted';
@@ -2435,11 +2435,11 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 				el('span', 'mf-badge-sm ' + sq.cls, sq.text)
 			], w.noise != null ? ((_('Noise', 'maofan') + ' ') + w.noise + ' dBm') : _('Wireless signal', 'maofan')));
 
-			var specMain = w.wifi_gen || ('Wi-Fi ' + w.band);
+			var specMain = w.wifi_gen || 'Wi-Fi';
 			var specSubParts = [];
 			if (w.mhz) specSubParts.push(w.mhz + ' MHz');
 			if (w.nss) specSubParts.push(w.nss + '×' + w.nss + ' MIMO');
-			if (!specSubParts.length) specSubParts.push(w.band);
+			if (!specSubParts.length && w.band) specSubParts.push(w.band);
 			tiles.push(makeQualityTile(_('Wireless standard', 'maofan'), [
 				el('strong', 'mf-dr-qval', specMain)
 			], specSubParts.join(' · ')));

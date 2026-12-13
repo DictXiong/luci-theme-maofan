@@ -1,5 +1,6 @@
 'use strict';
 import * as fs from 'fs';
+import { ap_links, assign_stations, channel_widths } from './links.uc';
 
 // Wireless query helper supporting both rpcd/ubus iwinfo and standalone CLI iwinfo.
 // Automatically falls back to CLI on Wi-Fi 7 MLO (mld-*) devices where older
@@ -156,7 +157,18 @@ function parse_cli_assoclist(text) {
 	return stations;
 }
 
-function query_wireless(call_fn, cfg_mode) {
+// OpenWrt's per-link control sockets also know the band of a legacy STA
+// associated with an AP MLD. Older builds may expose only the aggregate.
+function list_stations(dev, id) {
+	if (!match(dev, /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$/) ||
+	    type(id) != 'int' || id < 0 || id >= 16 ||
+	    !fs.access('/var/run/hostapd/' + dev + '_link' + id) ||
+	    !fs.access('/usr/sbin/hostapd_cli', 'x') || !fs.access('/usr/bin/timeout', 'x'))
+		return '';
+	return run_cmd('/usr/bin/timeout 1 /usr/sbin/hostapd_cli -i ' + dev + ' -l ' + id + ' list_sta 2>/dev/null');
+}
+
+function query_wireless(call_fn, cfg_mode, cfg, overview) {
 	let mode = lc(trim('' + (cfg_mode ?? 'auto')));
 	if (mode != 'cli' && mode != 'ubus')
 		mode = 'auto';
@@ -181,20 +193,52 @@ function query_wireless(call_fn, cfg_mode) {
 		}
 	}
 
-	let out = [];
+	let out = [], by_ifname = {};
+	cfg?.foreach('wireless', 'wifi-iface', (s) => {
+		if (s.mode != 'ap' || !s.ifname || s.disabled == '1')
+			return;
+		let network = type(s.network) == 'array' ? s.network[0] : s.network;
+		by_ifname[s.ifname] = { hidden: s.hidden == '1', encryption: s.encryption,
+			ssid: s.ssid, auxiliary: !network || network == 'none' };
+	});
+	let widths = overview && length(devices) ? channel_widths(run_cmd('iw dev 2>/dev/null')) : {};
 	for (let dev in devices) {
-		if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.:-]{1,32}$/))
+		if (type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,31}$/))
 			continue;
-		let info = {};
-		let assoc = [];
-		if (use_cli && bin) {
+		let config = by_ifname[dev];
+		let status = call_fn('hostapd.' + dev, 'get_status') ?? {};
+		if (status.status && status.status != 'ENABLED')
+			continue;
+
+		// iwinfo.info performs a full driver query for each BSS. In auto mode
+		// the history collector and idle auxiliary BSSs only need hostapd.
+		let light = mode == 'auto' && !use_cli && status.status == 'ENABLED' && status.ssid &&
+			(!overview || (config?.auxiliary && config.ssid == status.ssid && config.encryption));
+		let clients = light ? call_fn('hostapd.' + dev, 'get_clients')?.clients : null;
+		let idle = type(clients) == 'object' && !length(clients);
+		let info;
+		if (light && (idle || !overview))
+			info = { mode: 'Master', ssid: status.ssid, frequency: status.freq };
+		else if (use_cli && bin)
 			info = parse_cli_info(run_cmd(bin + ' ' + dev + ' info 2>/dev/null'));
-			assoc = parse_cli_assoclist(run_cmd(bin + ' ' + dev + ' assoclist 2>/dev/null'));
-		} else {
+		else
 			info = call_fn('iwinfo', 'info', { device: dev }) ?? {};
-			assoc = call_fn('iwinfo', 'assoclist', { device: dev })?.results ?? [];
-		}
-		push(out, { device: dev, info, assoc });
+
+		// Never advertise the WISP station or count its upstream AP as a LAN client.
+		if (info.mode != 'Master')
+			continue;
+		if (!info.ssid && status.ssid)
+			info.ssid = status.ssid;
+		let assoc = [];
+		if (!idle)
+			assoc = use_cli && bin
+				? parse_cli_assoclist(run_cmd(bin + ' ' + dev + ' assoclist 2>/dev/null'))
+				: call_fn('iwinfo', 'assoclist', { device: dev })?.results ?? [];
+		let links = ap_links(status, info, widths[dev]);
+		if (!clients && length(assoc) && links[0]?.id != null)
+			clients = call_fn('hostapd.' + dev, 'get_clients')?.clients;
+		assoc = assign_stations(links, assoc, clients, id => list_stations(dev, id));
+		push(out, { device: dev, info, assoc, links, config });
 	}
 	return { mode: use_cli ? 'cli' : 'ubus', list: out };
 }

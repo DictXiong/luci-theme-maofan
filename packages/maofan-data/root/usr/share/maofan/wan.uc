@@ -60,6 +60,30 @@ function strip_vlan(dev) {
 	return dot >= 0 ? substr(dev, 0, dot) : dev;
 }
 
+// netifd exposes the L3 VLAN (e.g. br-lan.1), but the bridge owns the ports.
+// Follow named 802.1Q devices too. Never turn an arbitrary path into a netdev.
+function lan_parent(dev, devices) {
+	let seen = {};
+	while (type(dev) == 'string' && match(dev, /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,14}$/) && !seen[dev]) {
+		seen[dev] = true;
+		let device = devices?.[dev];
+		if (device?.type == '8021q' || device?.type == '8021ad')
+			dev = device.ifname;
+		else if (device?.type != 'bridge' && match(dev, /\.[0-9]+$/))
+			dev = replace(dev, /\.[0-9]+$/, '');
+		else
+			return dev;
+	}
+	return null;
+}
+
+// On a bridge the router's upstream neighbor lives on the client LAN.
+// Only the selected LAN's own next hop is eligible for exclusion.
+function lan_gateway(primary, device) {
+	return primary?.role == 'lan' && primary.up && device && primary.device == device
+		? primary.gateway : null;
+}
+
 function extract_gateway(st) {
 	for (let r in (st?.route ?? [])) {
 		if (r?.target == '0.0.0.0' && r?.mask == 0 && type(r?.nexthop) == 'string' && length(r.nexthop))
@@ -710,6 +734,8 @@ export {
 	gateway_latency,
 	parse_wan_config,
 	strip_vlan,
+	lan_parent,
+	lan_gateway,
 	extract_gateway,
 	extract_dns,
 	is_global_ipv6,

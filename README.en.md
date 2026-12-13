@@ -10,6 +10,9 @@ Fresh Full installations select MaoFan. Upgrades that keep settings retain the c
 
 - The dashboard covers uplinks, ports, clients, live connections and traffic. It reuses the wrtmesh topology and peer client view and links to Wireless WAN when those menus are available to the user. **Status → Overview** remains available.
 - Uplink details follow the online interface with the lowest route metric. Select another tab to inspect a backup link, then select the preferred one to resume automatic display. This leaves routing unchanged. A bridged AP using LAN for its upstream shows “LAN uplink”.
+- The wireless card counts each client once per network. Select the total for all clients on a network or a link count to filter by band. A multi-link client can appear on several links. Idle auxiliary SSIDs without an assigned network are collapsed by default.
+- The dashboard uses hostapd association data and running channel widths from `iw dev`. For a legacy client on a multi-link AP, a build of `hostapd_cli` with `-l` support can identify the link. Unconfirmed details are omitted. Manual access labels are preserved.
+- A bridged AP discovers physical ports from bridge members. **WAN · LAN** marks a WAN port in the LAN bridge. The upstream gateway is excluded from the client list. Narrow screens show access, rates and traffic on separate lines.
 - MaoFan follows the LuCI language with English source strings and a Simplified Chinese catalog. Choose a built-in gradient or local images under `/www/luci-static/maofan/background/` for the login screen.
 - Save device labels, icons and appearance in `/etc/config/maofan`. Manage leases on the native DHCP page. The theme leaves DHCP, firewall and kernel accounting settings alone.
 - The collector runs only while the theme is selected. History lives in RAM until reboot. Per-device counters require kernel accounting or nlbwmon. Disable collection with `maofan.main.collector` or opt into gateway latency probes with `maofan.main.probe_gateway`.
@@ -42,5 +45,7 @@ python3 -B tests/test_integration.py
 node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
+
+With Playwright and Chromium installed, run `node tests/dashboard-browser.cjs` to exercise port labels, link filtering, keyboard access and narrow screens using synthetic data. It intercepts all page requests and needs no router login.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for Apache-2.0 terms and credits.

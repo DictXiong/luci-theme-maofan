@@ -2,8 +2,9 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { discover_wans, strip_vlan, gateway_latency, stun_endpoint } from './wan.uc';
+import { discover_wans, strip_vlan, lan_parent, lan_gateway, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
+import { band_names, station_access, format_custom_access } from './links.uc';
 import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
@@ -193,12 +194,16 @@ let daily_raw = parse(fs.readfile('/tmp/maofan-daily.json'));
 let known_map = (type(daily_raw?.known_clients) == 'object') ? daily_raw.known_clients : {};
 
 let neigh_clients = {};
+let lan_hop = lan_gateway(primary, lan.l3_device);
+let upstream_macs = {};
 for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	let m = match(line, /^([0-9a-fA-F:.]+) dev ([A-Za-z0-9_.:-]+).*lladdr ([0-9a-fA-F:]{17}).* (REACHABLE|STALE|DELAY|PROBE|PERMANENT)/);
 	if (!m || m[2] != lan.l3_device)
 		continue;
 	let addr = m[1];
 	let mac = lc(m[3]);
+	if (lan_hop && addr == lan_hop)
+		upstream_macs[mac] = true;
 	let state = m[4];
 	let rank = STATE_RANK[state] ?? 0;
 	let is_active = (state == 'REACHABLE' || state == 'DELAY' || state == 'PROBE' || state == 'PERMANENT');
@@ -250,13 +255,6 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 
 // Load custom device names, icons & access overrides from /etc/config/maofan
 let custom_devices = {};
-function format_custom_access(val) {
-	if (val == 'wired') return 'Wired';
-	if (val == 'wifi') return 'Wi-Fi';
-	if (val == '2.4g') return 'Wi-Fi · 2.4 GHz';
-	if (val == '5g') return 'Wi-Fi · 5 GHz';
-	return null;
-}
 cfg.foreach('maofan', 'device', (s) => {
 	if (type(s.mac) == 'string') {
 		let acc = (type(s.access) == 'string' && length(trim(s.access))) ? lc(trim(s.access)) : null;
@@ -294,9 +292,18 @@ function detect_wifi_gen(sta) {
 	return null;
 }
 
-function format_wifi_encryption(enc) {
-	if (type(enc) != 'object')
+function format_wifi_encryption(enc, configured) {
+	if (type(enc) != 'object') {
+		// iwinfo omits encryption for some non-broadcast networks.
+		let mode = split(configured ?? '', '+')[0];
+		if (mode == 'sae' || mode == 'wpa3') return 'WPA3';
+		if (mode == 'sae-mixed' || mode == 'wpa3-mixed') return 'WPA2/WPA3';
+		if (mode == 'psk2' || mode == 'wpa2') return 'WPA2';
+		if (mode == 'psk-mixed' || mode == 'mixed-psk') return 'WPA/WPA2';
+		if (mode == 'owe') return 'OWE';
+		if (mode == 'none') return 'No encryption';
 		return null;
+	}
 	if (!enc.enabled)
 		return 'No encryption';
 	let wpa = type(enc.wpa) == 'array' ? enc.wpa : [];
@@ -346,6 +353,8 @@ function format_wifi_encryption(enc) {
 }
 
 function radio_sort_tier(r) {
+	if (r.auxiliary)
+		return 4;
 	let s = lc(r.ssid ?? '');
 	let d = lc(r.device ?? '');
 	if (r.is_backhaul)
@@ -358,15 +367,15 @@ function radio_sort_tier(r) {
 }
 
 let wifi_query_mode = lc(trim('' + (cfg.get('maofan', 'main', 'wifi_query') ?? 'auto')));
-let wifi_res = query_wireless(call, wifi_query_mode);
+let wifi_res = query_wireless(call, wifi_query_mode, cfg, true);
 let wireless = {};
 let radios = [];
 for (let entry in (wifi_res.list ?? [])) {
 	let radio = entry.device;
 	let rinfo = entry.info ?? {};
 	let assoc = entry.assoc ?? [];
-	let freq = rinfo.frequency ?? 0;
-	let band = freq >= 5900 ? '6 GHz' : (freq >= 5000 ? '5 GHz' : '2.4 GHz');
+	let links = entry.links;
+	let single = length(links) == 1 ? links[0] : null;
 	let ssid_l = lc(rinfo.ssid ?? '');
 	let dev_l = lc(radio ?? '');
 	let is_bh = match(ssid_l, /^(bh[-_]|backhaul)/) != null || match(dev_l, /(^|[-_])(bh|backhaul|mesh)/) != null;
@@ -374,11 +383,18 @@ for (let entry in (wifi_res.list ?? [])) {
 		push(radios, {
 			device: radio,
 			ssid: rinfo.ssid,
-			band: band,
-			channel: rinfo.channel ?? null,
-			frequency: rinfo.frequency ?? null,
-			htmode: rinfo.htmode ?? null,
-			encryption: format_wifi_encryption(rinfo.encryption),
+			band: join(' + ', band_names(links)),
+			channel: single?.channel,
+			frequency: single?.frequency,
+			htmode: single ? rinfo.htmode : null,
+			links: map(links, link => ({
+				id: link.id, frequency: link.frequency, channel: link.channel,
+				band: link.band, width: link.width,
+				clients: length(filter(assoc, st => index(st.links, link) >= 0))
+			})),
+			hidden: !!entry.config?.hidden,
+			auxiliary: !!entry.config?.auxiliary,
+			encryption: format_wifi_encryption(rinfo.encryption, entry.config?.encryption),
 			clients: length(assoc),
 			is_backhaul: is_bh
 		});
@@ -390,7 +406,11 @@ for (let entry in (wifi_res.list ?? [])) {
 			wireless[lc(station.mac)] = {
 				device: radio,
 				ssid: rinfo.ssid ?? null,
-				band: band,
+				band: join(' + ', station.bands),
+				bands: station.bands,
+				links: map(station.links, link => ({
+					id: link.id, frequency: link.frequency, channel: link.channel, band: link.band
+				})),
 				signal: station.signal,
 				noise: station.noise,
 				connected_time: station.connected_time,
@@ -407,7 +427,7 @@ sort(radios, (a, b) => {
 	let ta = radio_sort_tier(a), tb = radio_sort_tier(b);
 	if (ta != tb)
 		return ta - tb;
-	let fa = a.frequency ?? 0, fb = b.frequency ?? 0;
+	let fa = a.links?.[0]?.frequency ?? 0, fb = b.links?.[0]?.frequency ?? 0;
 	if (fa != fb)
 		return fa - fb;
 	return (a.ssid ?? '') < (b.ssid ?? '') ? -1 : ((a.ssid ?? '') > (b.ssid ?? '') ? 1 : 0);
@@ -556,7 +576,7 @@ for (let mac in keys(wireless)) {
 		online_map[mac].state = 'REACHABLE';
 }
 for (let mac, n in neigh_clients) {
-	if (online_map[mac])
+	if (online_map[mac] || upstream_macs[mac])
 		continue;
 	let known_acc = known_map[mac]?.access ?? '';
 	let was_wifi = index(known_acc, 'Wi-Fi') >= 0;
@@ -621,7 +641,7 @@ for (let mac, client in online_map) {
 		state: client.state,
 		online: true,
 		last_seen: now,
-		access: format_custom_access(cust?.access) ?? (w ? ('Wi-Fi · ' + w.band) : 'Wired / unknown'),
+		access: format_custom_access(cust?.access) ?? (w ? station_access(w) : 'Wired / unknown'),
 		signal: w?.signal ?? null,
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
@@ -790,7 +810,7 @@ function collect_ports(wans, lan_status, uplink_role) {
 		let wan_count = length(wans ?? []);
 		for (let w in (wans ?? [])) {
 			let wan_dev = resolve_wan_phys(w);
-			if (type(wan_dev) == 'string' && !seen[wan_dev] && fs.access('/sys/class/net/' + wan_dev + '/carrier') && !switch_cpu_devs[wan_dev]) {
+			if (is_physical_wired_dev(wan_dev, switch_cpu_devs) && !seen[wan_dev]) {
 				let label = wan_count > 1 ? w.label : 'WAN';
 				push(ports, read_netdev_port(wan_dev, label, 'wan', 'rj45'));
 				seen[wan_dev] = true;
@@ -798,7 +818,7 @@ function collect_ports(wans, lan_status, uplink_role) {
 		}
 		if (!length(ports)) {
 			let fallback_wan = strip_vlan(board_cfg?.network?.wan?.device);
-			if (type(fallback_wan) == 'string' && fs.access('/sys/class/net/' + fallback_wan + '/carrier') && !switch_cpu_devs[fallback_wan]) {
+			if (is_physical_wired_dev(fallback_wan, switch_cpu_devs)) {
 				push(ports, read_netdev_port(fallback_wan, 'WAN', 'wan', 'rj45'));
 				seen[fallback_wan] = true;
 			}
@@ -816,21 +836,20 @@ function collect_ports(wans, lan_status, uplink_role) {
 		seen[name] = true;
 	};
 
-	let lan_dev = lan_status?.l3_device ?? lan_status?.device ?? 'br-lan';
-	if (type(lan_dev) == 'string' && match(lan_dev, /^[A-Za-z0-9_-]{1,32}$/)) {
-		if (fs.access('/sys/class/net/' + lan_dev + '/brif')) {
-			for (let p in (fs.glob('/sys/class/net/' + lan_dev + '/brif/*') ?? []))
-				add_lan_port(split(p, '/')[6]);
-		} else {
+	let devices = {};
+	cfg.foreach('network', 'device', s => { if (s.name) devices[s.name] = s; });
+	let lan_dev = lan_parent(lan_status?.l3_device ?? lan_status?.device ?? 'br-lan', devices);
+	if (lan_dev) {
+		let path = '/sys/class/net/' + lan_dev + '/brif';
+		if (fs.access(path)) {
+			for (let p in (fs.glob(path + '/*') ?? []))
+				add_lan_port(fs.basename(p));
+		} else if (devices[lan_dev]?.type != 'bridge') {
 			add_lan_port(lan_dev);
 		}
-		cfg.foreach('network', 'device', (s) => {
-			if (s.name != lan_dev)
-				return;
-			let plist = type(s.ports) == 'array' ? s.ports : (type(s.ports) == 'string' ? split(trim(s.ports), /\s+/) : []);
-			for (let p in plist)
-				add_lan_port(p);
-		});
+		let ports = devices[lan_dev]?.ports;
+		for (let p in (type(ports) == 'array' ? ports : split(trim(ports ?? ''), /\s+/)))
+			add_lan_port(p);
 	}
 
 	for (let path in fs.glob('/sys/class/net/*/carrier') ?? []) {
@@ -861,7 +880,7 @@ function collect_ports(wans, lan_status, uplink_role) {
 	let max_lan_num = 0;
 	for (let devname in dsa_lans) {
 		let m = match(devname, /^lan(\d+)$/);
-		let label = m ? ('LAN' + m[1]) : ('LAN (' + devname + ')');
+		let label = m ? ('LAN' + m[1]) : (devname == 'wan' ? 'WAN' : ('LAN (' + devname + ')'));
 		if (m && +m[1] > max_lan_num)
 			max_lan_num = +m[1];
 		push(ports, read_netdev_port(devname, label, 'lan', 'rj45'));
@@ -1107,7 +1126,7 @@ for (let mac in keys(offline_candidates)) {
 	let orig_name = hint?.name ?? lease?.hostname ?? shost?.name ?? known.name ?? mac;
 	let display_name = cust?.name ?? orig_name;
 	let ip = known.ip ?? lease?.ipaddr ?? shost?.ip ?? (type(hint?.ipaddrs) == 'array' && length(hint.ipaddrs) ? hint.ipaddrs[0] : null);
-	if (lan_self_ip && ip == lan_self_ip)
+	if ((lan_self_ip && ip == lan_self_ip) || upstream_macs[mac] || (lan_hop && ip == lan_hop))
 		continue;
 	let has_traffic = ((totals[mac]?.rx ?? 0) + (totals[mac]?.tx ?? 0)) > 0 ||
 		((today_totals[mac]?.rx ?? 0) + (today_totals[mac]?.tx ?? 0)) > 0;

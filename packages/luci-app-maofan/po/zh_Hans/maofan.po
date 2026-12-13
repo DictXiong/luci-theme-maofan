@@ -620,7 +620,7 @@ msgstr "硬件已配置"
 
 msgctxt "maofan"
 msgid "HW flow seen"
-msgstr "观察到硬件会话"
+msgstr "已有硬件卸载"
 
 msgctxt "maofan"
 msgid "Half duplex"
@@ -1861,3 +1861,31 @@ msgstr "上传（%s）"
 msgctxt "maofan"
 msgid "Total (%s)"
 msgstr "总计（%s）"
+
+msgctxt "maofan"
+msgid "Ch. %d"
+msgstr "信道 %d"
+
+msgctxt "maofan"
+msgid "Hidden SSID"
+msgstr "隐藏 SSID"
+
+msgctxt "maofan"
+msgid "Additional networks (%d)"
+msgstr "其他无线网络（%d）"
+
+msgctxt "maofan"
+msgid "1 client"
+msgstr "1 台"
+
+msgctxt "maofan"
+msgid "%d clients"
+msgstr "%d 台"
+
+msgctxt "maofan"
+msgid "Show all online clients (%d)"
+msgstr "显示全部在线终端（%d）"
+
+msgctxt "maofan"
+msgid "Show all offline clients (%d)"
+msgstr "显示全部离线终端（%d）"

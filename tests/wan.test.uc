@@ -4,6 +4,8 @@ import {
 	gateway_latency,
 	parse_wan_config,
 	strip_vlan,
+	lan_parent,
+	lan_gateway,
 	extract_gateway,
 	extract_dns,
 	extract_ipv6,
@@ -73,6 +75,12 @@ assert_eq(p_arr.names[0], 'wan2', 'array order preserved');
 assert_eq(strip_vlan('eth0.2'), 'eth0', 'strip vlan');
 assert_eq(strip_vlan('eth1'), 'eth1', 'no vlan');
 assert_eq(strip_vlan(null), null, 'null dev');
+assert_eq(lan_parent('br-lan.1', {}), 'br-lan', 'VLAN-filtered AP bridge');
+assert_eq(lan_parent('br-lan', {}), 'br-lan', 'gateway LAN bridge');
+assert_eq(lan_parent('mgmt', {mgmt: {type:'8021q', ifname:'br0.99'}}), 'br0', 'named service VLAN');
+assert_eq(lan_parent('br.vlan.1', {'br.vlan.1': {type:'bridge'}}), 'br.vlan.1', 'literal dotted bridge');
+assert_eq(lan_parent('a', {a: {type:'8021ad', ifname:'a'}}), null, 'VLAN cycle');
+assert_eq(lan_parent('../invalid.1', {}), null, 'no path traversal');
 assert_eq(format_wan_label('wan', 1), 'WAN', 'single label');
 assert_eq(format_wan_label('wan1', 2), 'WAN1', 'multi label 1');
 assert_eq(format_wan_label('wan2', 2), 'WAN2', 'multi label 2');
@@ -216,6 +224,10 @@ assert_eq(r_bypass.role, 'lan', 'bypass role is lan');
 assert_eq(r_bypass.bypass, true, 'bypass flag is true');
 assert_eq(r_bypass.primary.name, 'lan', 'bypass primary is lan');
 assert_eq(r_bypass.primary.gateway, '192.168.1.1', 'bypass gateway');
+assert_eq(lan_gateway(r_bypass.primary, 'br-lan'), '192.168.1.1', 'exclude LAN upstream');
+assert_eq(lan_gateway(r_bypass.primary, 'br-lan.2'), null, 'different broadcast domain');
+assert_eq(lan_gateway({ ...r_bypass.primary, role: 'wan' }, 'br-lan'), null, 'no filtering on WAN');
+assert_eq(lan_gateway(null, 'br-lan'), null, 'missing default route');
 
 // 14. Regular router with WAN down & LAN without gateway must NOT become bypass
 let wan_down_dump = [

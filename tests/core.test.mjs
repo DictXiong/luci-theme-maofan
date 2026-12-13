@@ -132,6 +132,28 @@ assert.equal(core.summarizeWans(dualPartial.list, null, 'wan1').active.name, 'wa
 assert.equal(core.summarizeWans(dualPartial.list, null, 'missing').active.name, 'wan2');
 assert.equal(core.summarizeWans([wired], null, 'wwan').selectedName, null);
 assert.equal(core.summarizeWans(null, radio).active, radio);
+
+const mlo = {
+	device: 'ap0', ssid: 'Home', band: '5 GHz + 6 GHz', bands: ['5 GHz', '6 GHz'],
+	links: [{ id: 0, band: '5 GHz' }, { id: 2, band: '6 GHz' }]
+};
+const selected = { ssid: 'Home', device: 'ap0', id: 0, band: '5 GHz' };
+assert.equal(core.wifiMatches(mlo, selected), true);
+assert.equal(core.wifiMatches(mlo, { ...selected, id: 2 }), false);
+assert.equal(core.wifiMatches(mlo, { ...selected, id: 2, band: '6 GHz' }), true);
+assert.equal(core.wifiMatches(mlo, { ...selected, device: 'ap1' }), false);
+assert.equal(core.wifiMatches(mlo, { ...selected, ssid: 'Renamed' }), false);
+assert.equal(core.wifiMatches(mlo, { device: 'ap0', ssid: 'Home' }), true);
+assert.equal(core.wifiMatches(null, selected), false);
+assert.equal(core.wifiMatches(mlo, null), false);
+assert.equal(core.stationBand(mlo), 'MLO · 5 + 6 GHz');
+assert.equal(core.stationBand({}), '');
+const legacy = { ssid: 'Home', band: '2.4 GHz', channel: 11 };
+assert.equal(core.wifiMatches(legacy, { ssid: 'Home', band: '2.4 GHz' }), true);
+assert.equal(core.wifiMatches(legacy, selected), false);
+assert.equal(core.wirelessLinks(legacy)[0].channel, 11);
+assert.deepEqual(core.wirelessLinks({}), []);
+assert.deepEqual(core.wirelessLinks({ links: [], band: '6 GHz' }), []);
 assert.equal(core.summarizeWans([]).active, null);
 
 console.log('Passed public-address, freshness, WAN isolation, uplink role labels, counter reset, CPU, rateParts, multi-WAN and history merge checks');

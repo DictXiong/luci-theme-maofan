@@ -3,8 +3,9 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { sample_conntrack_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
-import { discover_wans, sample_wan_counters } from './wan.uc';
+import { discover_wans, lan_gateway, sample_wan_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
+import { station_access } from './links.uc';
 import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
@@ -388,9 +389,11 @@ function write_daily_ram(now_ts) {
 		daily_dirty = false;
 }
 
-function poll_known_clients(now_ts) {
-	let lan = ubus_call('network.interface.lan', 'status');
+function poll_known_clients(now_ts, wan_info) {
+	let lan = wan_info.by_name['lan'] ?? ubus_call('network.interface.lan', 'status');
 	let lan_dev = lan.l3_device;
+	let lan_hop = lan_gateway(wan_info.primary, lan_dev);
+	let upstream_macs = {};
 	lan_self_ip = lan['ipv4-address']?.[0]?.address ?? null;
 	let next_self = {};
 	for (let a in (lan['ipv4-address'] ?? []))
@@ -408,15 +411,11 @@ function poll_known_clients(now_ts) {
 	for (let mac, v in hints)
 		names[lc(mac)] = v;
 
-	let wifi_band = {};
-	let wifi_res = query_wireless(ubus_call, wifi_query_mode);
+	let wifi_access = {};
+	let wifi_res = query_wireless(ubus_call, wifi_query_mode, cursor(), false);
 	for (let entry in (wifi_res.list ?? [])) {
-		let rinfo = entry.info ?? {};
-		let band = (rinfo.frequency ?? 0) >= 5000 ? '5 GHz' : '2.4 GHz';
-		for (let st in (entry.assoc ?? [])) {
-			if (st.mac)
-				wifi_band[lc(st.mac)] = band;
-		}
+		for (let st in entry.assoc)
+			wifi_access[st.mac] = station_access(st);
 	}
 
 	let neigh_map = {};
@@ -426,6 +425,8 @@ function poll_known_clients(now_ts) {
 			continue;
 		let addr = m[1];
 		let mac = lc(m[3]);
+		if (lan_hop && addr == lan_hop)
+			upstream_macs[mac] = true;
 		let state = m[4];
 		let is_v4 = match(addr, /^\d+\.\d+\.\d+\.\d+$/) != null;
 		let is_active = (state == 'REACHABLE' || state == 'DELAY' || state == 'PROBE' || state == 'PERMANENT');
@@ -450,12 +451,12 @@ function poll_known_clients(now_ts) {
 	}
 
 	let seen_now = {};
-	for (let mac in keys(wifi_band)) {
+	for (let mac in keys(wifi_access)) {
 		let n = neigh_map[mac] ?? {};
 		seen_now[mac] = { ip: n.ip ?? null, ipv6: n.ipv6 ?? null };
 	}
 	for (let mac, n in neigh_map) {
-		if (seen_now[mac])
+		if (seen_now[mac] || upstream_macs[mac])
 			continue;
 		let prev_acc = known_clients[mac]?.access ?? '';
 		let was_wifi = index(prev_acc, 'Wi-Fi') >= 0;
@@ -476,11 +477,10 @@ function poll_known_clients(now_ts) {
 		let ipv6 = info.ipv6 ?? prev.ipv6 ?? null;
 		let hname = names[mac]?.name ?? prev.name ?? null;
 		// Skip anonymous IPv6-only ghost entries without Wi-Fi association, IPv4, or hostname
-		if (!wifi_band[mac] && !ip && !hname)
+		if (!wifi_access[mac] && !ip && !hname)
 			continue;
-		let access = wifi_band[mac]
-			? ('Wi-Fi · ' + wifi_band[mac])
-			: ((prev.access && index(prev.access, 'Wi-Fi') < 0) ? prev.access : 'Wired');
+		let access = wifi_access[mac] ??
+			((prev.access && index(prev.access, 'Wi-Fi') < 0) ? prev.access : 'Wired');
 		known_clients[mac] = {
 			name: hname,
 			ip: ip,
@@ -861,7 +861,7 @@ while (running) {
 		last_nlbw_check_mono = mono;
 		nlbw_probe_done = true;
 		if (!length(keys(lan_ip_to_mac)))
-			poll_known_clients(now);
+			poll_known_clients(now, wan_info);
 		let probe = read_nlbw_totals();
 		if (probe != null) {
 			if (accounting_source != 'nlbwmon') {

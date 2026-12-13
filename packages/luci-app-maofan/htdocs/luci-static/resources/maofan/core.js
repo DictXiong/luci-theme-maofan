@@ -222,7 +222,43 @@ function offloadStatus(off) {
 	};
 }
 
+// Preserve the radio identity even when two AP interfaces share an SSID.
+// A link ID of zero is valid. Older snapshots have only a scalar band.
+function wirelessLinks(radio) {
+	if (Array.isArray(radio.links))
+		return radio.links;
+	if (radio.band || radio.channel != null || radio.frequency)
+		return [{ band: radio.band, channel: radio.channel, frequency: radio.frequency }];
+	return [];
+}
+
+function wifiMatches(w, filter) {
+	if (!w || !filter)
+		return false;
+	if (filter.device && w.device) {
+		if (w.device !== filter.device) return false;
+	} else if (!filter.ssid || filter.ssid !== w.ssid) {
+		return false;
+	}
+	if (filter.ssid && w.ssid && w.ssid !== filter.ssid)
+		return false;
+	if (filter.id == null && !filter.band)
+		return true;
+	return wirelessLinks(w).some(function(link) {
+		return (filter.id == null || link.id === filter.id) && (!filter.band || link.band === filter.band);
+	});
+}
+
+function stationBand(w) {
+	return w && Array.isArray(w.bands) && w.bands.length > 1
+		? 'MLO · ' + w.bands.map(function(band) { return band.replace(/ GHz$/, ''); }).join(' + ') + ' GHz'
+		: (w && w.band || '');
+}
+
 return baseclass.extend({
+	wirelessLinks: wirelessLinks,
+	wifiMatches: wifiMatches,
+	stationBand: stationBand,
 	offloadStatus: offloadStatus,
 	public4: public4,
 	ipStatus: ipStatus,

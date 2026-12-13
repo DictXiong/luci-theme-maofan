@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-4';
+var VERSION = '1.3.0-5';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -198,8 +198,6 @@ function formatHtmode(mode) {
 	var s = String(mode || '').trim().toUpperCase();
 	if (!s)
 		return '';
-	if (s === 'NOHT')
-		return _('Basic mode · 20 MHz', 'maofan');
 	var m = s.match(/^(EHT|HE|VHT|HT)(\d+)/);
 	if (m) {
 		var genMap = { EHT: 'Wi-Fi 7', HE: 'Wi-Fi 6', VHT: 'Wi-Fi 5', HT: 'Wi-Fi 4' };
@@ -861,7 +859,9 @@ function mount(root, api) {
 		if (savedSort === 'rate' || savedSort === 'traffic' || savedSort === 'name')
 			clientSortMode = savedSort;
 	} catch (e) {}
-	var wifiFilter = null; // { device, ssid, band } (#31)
+	var wifiFilter = null; // { device, ssid, band, id } or null
+	var radioSignature = null;
+	var showAuxiliary = false;
 	var trafficPeriodMode = 'today'; // 'today' | 'period' (month)
 	var stopped = false;
 	var busy = false;
@@ -1556,7 +1556,7 @@ function mount(root, api) {
 			natCard
 		]);
 
-		// Full-width Hardware Ports Strip Card (Ethernet + USB)
+		// Physical ports (Ethernet + USB)
 		var portsCard = el('section', 'mf-card mf-ports-bar-card');
 		var portsActivePill = el('span', 'mf-pill-muted', '');
 		var portsHeadLeft = add(el('div', 'mf-card-title-left'), [
@@ -1732,11 +1732,13 @@ function mount(root, api) {
 			sortWrap,
 			add(el('div', 'mf-seg mf-seg-xs'), [periodBtnToday, periodBtnMonth])
 		]);
-		var wifiFilterText = el('span', '', '');
+		var wifiFilterText = el('span', 'mf-wf-label', '');
 		var wifiFilterClear = el('button', 'mf-wf-filter-clear', _('Clear filter ×', 'maofan'));
 		wifiFilterClear.type = 'button';
 		wifiFilterClear.onclick = function() {
 			wifiFilter = null;
+			showAllDevices = false;
+			tabOnlineBtn.focus({ preventScroll: true });
 			if (latest) updateView(latest);
 		};
 		var wifiFilterBar = add(el('div', 'mf-wf-filter-bar'), [
@@ -1867,7 +1869,7 @@ function mount(root, api) {
 		if (urls.wireless)
 			wifiManageLink.href = urls.wireless;
 		var wifiCardHead = cardHeader('wifi', _('Wi-Fi', 'maofan'), 'mf-down', urls.wireless ? wifiManageLink : null);
-		var wifiListEl = el('div', 'mf-wifi-list');
+		var wifiListEl = el('div', 'mf-wifi-groups');
 		add(wifiCard, [wifiCardHead, wifiListEl]);
 
 		var quickCard = el('section', 'mf-card mf-quick-card');
@@ -1889,7 +1891,7 @@ function mount(root, api) {
 
 		var rightBottomCol = add(el('div', 'mf-col-right-bottom'), [
 			hwCard,
-			wifiCard,
+			portsCard,
 			quickCard
 		]);
 
@@ -1902,7 +1904,7 @@ function mount(root, api) {
 			rightBottomCol
 		]);
 
-		add(root, [top, statusEl, errorEl, metrics, rowMid, rowBottom, portsCard]);
+		add(root, [top, statusEl, errorEl, metrics, rowMid, rowBottom, wifiCard]);
 
 		var overlayHelpers = {
 			icon: icon,
@@ -2040,9 +2042,12 @@ function mount(root, api) {
 		var nameStrong = el('strong', 'mf-dev-name', '');
 		var ipSmall = el('small', 'mf-note', '');
 		var nameTd = el('td');
-		nameTd.appendChild(add(el('div', 'mf-dev-cell'), [
+		var details = el('button', 'mf-dev-cell');
+		details.type = 'button';
+		details.setAttribute('aria-haspopup', 'dialog');
+		nameTd.appendChild(add(details, [
 			devIcoBox,
-			add(el('div', 'mf-dev-meta'), [nameStrong, ipSmall])
+			add(el('span', 'mf-dev-meta'), [nameStrong, ipSmall])
 		]));
 
 		var accessIcoWrap = el('span', 'mf-access-ico');
@@ -2065,6 +2070,9 @@ function mount(root, api) {
 
 		var totalTd = el('td', 'is-right mf-total-cell', '—');
 
+		downTd.dataset.label = ui.colDownTh.textContent;
+		upTd.dataset.label = ui.colUpTh.textContent;
+		lastSeenTd.dataset.label = ui.colLastSeenTh.textContent;
 		add(tr, [nameTd, accessTd, downTd, upTd, lastSeenTd, totalTd]);
 
 		tr.onclick = function() {
@@ -2124,6 +2132,8 @@ function mount(root, api) {
 			entry.tr.classList.toggle('is-selected', mac === selectedMac);
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
 			setText(entry.nameStrong, d.client.name);
+			entry.nameStrong.title = d.client.name;
+			entry.totalTd.dataset.label = ui.totalColTh.textContent;
 			setText(entry.ipSmall, d.client.ip || d.client.mac);
 
 			var rawAccess = d.client.access || d.client.device || '';
@@ -2135,6 +2145,8 @@ function mount(root, api) {
 				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
 			}
 			var accessLabel = isWifi ? (rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi') : (isHist ? _('History', 'maofan') : _('Wired', 'maofan'));
+			if (isWifi && d.client.wireless && !d.client.custom_access && d.client.wireless.bands && d.client.wireless.bands.length > 1)
+				accessLabel = 'MLO';
 			setText(entry.accessText, accessLabel);
 			entry.accessText.parentNode.title = d.client.signal != null
 				? (rawAccess + (' ' + _('· Signal', 'maofan') + ' ') + d.client.signal + ' dBm')
@@ -2190,7 +2202,8 @@ function mount(root, api) {
 			ui.toggleMoreBtn.style.display = '';
 			setText(
 				ui.toggleMoreBtn,
-				showAllDevices ? _('Show less', 'maofan') : (_('Show all', 'maofan') + (isOfflineTab ? _('Offline', 'maofan') : _('Online', 'maofan')) + (_('Clients (', 'maofan') + ' ') + list.length + _(')', 'maofan'))
+				showAllDevices ? _('Show less', 'maofan') :
+					(isOfflineTab ? _('Show all offline clients (%d)', 'maofan') : _('Show all online clients (%d)', 'maofan')).format(list.length)
 			);
 		} else {
 			ui.toggleMoreBtn.style.display = 'none';
@@ -2213,6 +2226,8 @@ function mount(root, api) {
 		if (p.role === 'wan')
 			iconBox.appendChild(el('span', 'mf-port-wan-badge', 'W'));
 		var label = p.label || p.name;
+		if (p.role === 'lan' && /^wan\d*$/i.test(label))
+			label += ' · LAN';
 		var duplexText = p.duplex === 'full' ? _('Full duplex', 'maofan') : (p.duplex === 'half' ? _('Half duplex', 'maofan') : '');
 		var speedText = isUsb
 			? (up ? (p.usb_gen || _('Connected', 'maofan')) : _('Disconnected', 'maofan'))
@@ -2260,62 +2275,97 @@ function mount(root, api) {
 		}
 	}
 
-	function updateRadios(radios) {
-		var list = (radios || []).filter(function(r) {
-			// #31: hide empty backhaul/mesh virtual radios so primary SSIDs stay clean
-			return !(r.is_backhaul && !(r.clients > 0));
-		});
-		if (!list.length) {
-			ui.wifiCard.style.display = 'none';
-			ui.quickCard.style.display = '';
-			return;
+	function wifiCount(radio, link) {
+		var count = (link || radio).clients || 0;
+		var scope = { device: radio.device, ssid: radio.ssid, band: link && link.band, id: link && link.id };
+		var active = wifiFilter && scope.device === wifiFilter.device && scope.ssid === wifiFilter.ssid &&
+			scope.band === wifiFilter.band && scope.id === wifiFilter.id;
+		var fullLabel = count === 1 ? _('1 client', 'maofan') : _('%d clients', 'maofan').format(count);
+		var label = link ? String(count) : fullLabel;
+		if (!count && !active) {
+			var empty = el('span', 'mf-wifi-cnt', label);
+			if (link) empty.title = fullLabel;
+			return empty;
 		}
-		ui.wifiCard.style.display = '';
-		ui.quickCard.style.display = 'none';
-		var rows = list.map(function(r) {
-			var is6g = r.band === '6 GHz';
-			var is5g = r.band === '5 GHz';
-			var bandLabel = is6g ? '6G' : (is5g ? '5G' : '2.4G');
-			var badgeCls = is6g ? 'warn' : (is5g ? 'info' : 'ok');
-			var badge = el('span', 'mf-badge-sm ' + badgeCls, bandLabel);
-			var subParts = [];
-			if (r.channel != null) subParts.push((_('Channel', 'maofan') + ' ') + r.channel);
-			if (r.htmode) subParts.push(formatHtmode(r.htmode));
-			var ssidLine = add(el('div', 'mf-wifi-ssid-row'), [
-				el('strong', 'mf-wifi-ssid', r.ssid),
-				r.encryption ? el('span', 'mf-wifi-enc' + (r.encryption === 'No encryption' ? ' is-open' : ''), r.encryption === 'No encryption' ? _('No encryption', 'maofan') : (r.encryption === 'Encrypted' ? _('Encrypted', 'maofan') : r.encryption)) : null
-			]);
-			var mid = add(el('div', 'mf-wifi-mid'), [
-				ssidLine,
-				el('span', 'mf-note', subParts.join(' · ') || r.band)
-			]);
-			var cntVal = r.clients || 0;
-			var isFiltered = wifiFilter && (
-				(r.device && wifiFilter.device === r.device) ||
-				(!r.device && wifiFilter.ssid === r.ssid && wifiFilter.band === r.band)
-			);
-			var cnt;
-			if (cntVal > 0) {
-				cnt = el('button', 'mf-wifi-cnt is-clickable' + (isFiltered ? ' is-active' : ''), cntVal + (' ' + _('clients ›', 'maofan')));
-				cnt.type = 'button';
-				cnt.title = isFiltered ? _('Show all online devices', 'maofan') : ((_('Show clients on', 'maofan') + ' ') + r.ssid + ' (' + bandLabel + _(')', 'maofan'));
-				cnt.onclick = function() {
-					if (isFiltered) {
-						wifiFilter = null;
-					} else {
-						clientTabMode = 'online';
-						showAllDevices = true;
-						wifiFilter = { device: r.device || '', ssid: r.ssid || '', band: r.band || '' };
-						if (ui.devicesCard && ui.devicesCard.scrollIntoView)
-							ui.devicesCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-					}
-					if (latest) updateView(latest);
-				};
-			} else {
-				cnt = el('span', 'mf-wifi-cnt', _('0 clients', 'maofan'));
+
+		var button = el('button', 'mf-wifi-cnt is-clickable' + (active ? ' is-active' : ''), label + ' ›');
+		button.type = 'button';
+		button.setAttribute('aria-pressed', active ? 'true' : 'false');
+		button.title = active ? _('Show all online devices', 'maofan') :
+			_('Show clients on', 'maofan') + ' ' + (radio.ssid || radio.device) + (link ? ' · ' + link.band : '');
+		button.setAttribute('aria-label', button.title + ' · ' + fullLabel);
+		button.onclick = function() {
+			clientTabMode = 'online';
+			showAllDevices = !active;
+			wifiFilter = active ? null : scope;
+			if (latest) updateView(latest);
+			if (!active && ui.devicesCard) {
+				var clear = ui.wifiFilterBar.querySelector('button');
+				if (clear) clear.focus({ preventScroll: true });
+				ui.devicesCard.scrollIntoView({ block: 'nearest' });
 			}
-			return add(el('div', 'mf-wifi-row'), [badge, mid, cnt]);
+		};
+		return button;
+	}
+
+	function wifiRow(r) {
+		var links = core.wirelessLinks(r);
+		var multi = links.length > 1;
+		var encryption = r.encryption === 'No encryption' ? _('No encryption', 'maofan')
+			: (r.encryption === 'Encrypted' ? _('Encrypted', 'maofan') : r.encryption);
+		var identity = add(el('div', 'mf-wifi-ssid-row'), [
+			el('strong', 'mf-wifi-ssid', r.ssid || r.device),
+			encryption ? el('span', 'mf-wifi-enc' + (r.encryption === 'No encryption' ? ' is-open' : ''), encryption) : null,
+			r.hidden ? el('span', 'mf-wifi-enc', _('Hidden SSID', 'maofan')) : null,
+			multi && links.every(function(l) { return l.id != null; }) ? el('span', 'mf-wifi-enc is-mlo', 'MLO') : null
+		]);
+		var row = el('div', 'mf-wifi-row');
+		row.title = r.device || '';
+		row.appendChild(add(el('div', 'mf-wifi-head'), [identity, wifiCount(r, null)]));
+		links.forEach(function(link) {
+			var tone = { '2.4 GHz': 'ok', '5 GHz': 'info', '6 GHz': 'warn' }[link.band] || 'muted';
+			var details = [];
+			if (link.channel != null) details.push(_('Ch. %d', 'maofan').format(link.channel));
+			if (link.width) details.push(link.width + '\u00a0MHz');
+			else if (!multi && r.htmode && r.htmode !== 'NOHT') details.push(formatHtmode(r.htmode));
+			var line = add(el('div', 'mf-wifi-link'), [
+				el('span', 'mf-badge-sm ' + tone, link.band || 'Wi-Fi'),
+				el('span', 'mf-note', details.join(' · ')),
+				multi && link.id != null && link.clients != null ? wifiCount(r, link) : null
+			]);
+			if (link.frequency) line.title = link.frequency + ' MHz';
+			row.appendChild(line);
 		});
+		return row;
+	}
+
+	function updateRadios(radios) {
+		// A telemetry tick must not replace focused buttons or close <details>.
+		var signature = JSON.stringify([radios, wifiFilter]);
+		if (radioSignature === signature) return;
+		radioSignature = signature;
+		var main = [], extra = [];
+		(radios || []).forEach(function(r) {
+			if (r.is_backhaul && !r.clients) return;
+			if (r.auxiliary && !r.clients && !core.wifiMatches(r, wifiFilter))
+				extra.push(r);
+			else
+				main.push(r);
+		});
+		var empty = !main.length && !extra.length;
+		ui.wifiCard.style.display = empty ? 'none' : '';
+		ui.quickCard.style.display = empty ? '' : 'none';
+		var groupExtra = extra.length > 1 && main.length;
+		var networks = groupExtra ? main : main.concat(extra);
+		var rows = [add(el('div', 'mf-wifi-list'), networks.map(wifiRow))];
+		if (groupExtra) {
+			var group = el('details', 'mf-wifi-extra');
+			group.open = showAuxiliary;
+			group.ontoggle = function() { if (group.isConnected) showAuxiliary = group.open; };
+			group.appendChild(el('summary', '', _('Additional networks (%d)', 'maofan').format(extra.length)));
+			group.appendChild(add(el('div', 'mf-wifi-list'), extra.map(wifiRow)));
+			rows.push(group);
+		}
 		ui.wifiListEl.replaceChildren.apply(ui.wifiListEl, rows);
 	}
 
@@ -2711,18 +2761,15 @@ function mount(root, api) {
 		var isOfflineTab = clientTabMode === 'offline';
 		ui.sortWrap.style.display = isOfflineTab ? 'none' : '';
 		var activeList = isOfflineTab ? offlineList : onlineList;
+		if (wifiFilter && !(s.radios || []).some(function(r) { return core.wifiMatches(r, wifiFilter); }))
+			wifiFilter = null;
 		if (!isOfflineTab && wifiFilter) {
 			activeList = onlineList.filter(function(item) {
-				var w = item.client && item.client.wireless;
-				if (!w) return false;
-				if (wifiFilter.device && w.device)
-					return w.device === wifiFilter.device;
-				if (wifiFilter.ssid && w.ssid)
-					return w.ssid === wifiFilter.ssid && (!wifiFilter.band || w.band === wifiFilter.band);
-				return !wifiFilter.band || w.band === wifiFilter.band;
+				return core.wifiMatches(item.client && item.client.wireless, wifiFilter);
 			});
-			var wfBand = wifiFilter.band === '6 GHz' ? '6G' : (wifiFilter.band === '5 GHz' ? '5G' : '2.4G');
-			setText(ui.wifiFilterText, (_('Showing clients on', 'maofan') + ' ') + (wifiFilter.ssid || wifiFilter.device) + ' (' + wfBand + (_(')', 'maofan') + ' ') + activeList.length + (' ' + _('devices', 'maofan')));
+			setText(ui.wifiFilterText, _('Showing clients on', 'maofan') + ' ' + (wifiFilter.ssid || wifiFilter.device) +
+				(wifiFilter.band ? ' · ' + wifiFilter.band : '') + ' · ' +
+				(activeList.length === 1 ? _('1 client', 'maofan') : _('%d clients', 'maofan').format(activeList.length)));
 			ui.wifiFilterBar.style.display = '';
 		} else {
 			ui.wifiFilterBar.style.display = 'none';
