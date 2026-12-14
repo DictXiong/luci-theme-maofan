@@ -193,6 +193,11 @@ function query_wireless(call_fn, cfg_mode, cfg, overview) {
 		}
 	}
 
+	// Optional clock for drivers that publish station counters in batches.
+	let counter_clock;
+	if (overview) {
+		try { counter_clock = require('airoha.sta_clock'); } catch (e) {}
+	}
 	let out = [], by_ifname = {};
 	cfg?.foreach('wireless', 'wifi-iface', (s) => {
 		if (s.mode != 'ap' || !s.ifname || s.disabled == '1')
@@ -235,9 +240,21 @@ function query_wireless(call_fn, cfg_mode, cfg, overview) {
 				? parse_cli_assoclist(run_cmd(bin + ' ' + dev + ' assoclist 2>/dev/null'))
 				: call_fn('iwinfo', 'assoclist', { device: dev })?.results ?? [];
 		let links = ap_links(status, info, widths[dev]);
-		if (!clients && length(assoc) && links[0]?.id != null)
+		if (!clients && length(assoc) && (links[0]?.id != null || (overview && use_cli)))
 			clients = call_fn('hostapd.' + dev, 'get_clients')?.clients;
+		let sampled = overview && length(assoc) ? clock(true) : null;
+		let tick = sampled && type(counter_clock) == 'function' ? counter_clock(status.phy) : null;
 		assoc = assign_stations(links, assoc, clients, id => list_stations(dev, id));
+		if (sampled) {
+			for (let st in assoc) {
+				// Prefer the MLD total, never sum per-link aliases.
+				let bytes = clients?.[st.mac]?.bytes;
+				st.rx_bytes = bytes?.rx ?? st.rx?.bytes;
+				st.tx_bytes = bytes?.tx ?? st.tx?.bytes;
+				st.counter_ms = tick;
+				st.sample_ms = sampled[0] * 1000 + int(sampled[1] / 1000000);
+			}
+		}
 		push(out, { device: dev, info, assoc, links, config });
 	}
 	return { mode: use_cli ? 'cli' : 'ubus', list: out };

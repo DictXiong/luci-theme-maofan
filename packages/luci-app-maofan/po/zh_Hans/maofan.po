@@ -887,6 +887,10 @@ msgid "Live rate"
 msgstr "实时速率"
 
 msgctxt "maofan"
+msgid "Wi-Fi traffic includes local transfers and protocol overhead. Retransmissions can make this rate higher than the speed an app reports."
+msgstr "无线速率包含局域网流量和协议开销。发生重传时，读数可能高于应用显示的速度。"
+
+msgctxt "maofan"
 msgid "Signal"
 msgstr "信号"
 
@@ -1107,8 +1111,8 @@ msgid "Pause"
 msgstr "暂停刷新"
 
 msgctxt "maofan"
-msgid "Per-device traffic needs nlbwmon or kernel connection tracking counters."
-msgstr "暂未检测到 nlbwmon 或内核 conntrack 流量计数，单设备流量暂不可用。"
+msgid "Device totals and wired rates need nlbwmon or connection tracking counters. Wi-Fi rates can use station counters."
+msgstr "未检测到 nlbwmon 或连接跟踪计数，无法统计设备总流量和有线速率。无线速率仍可从关联记录读取。"
 
 msgctxt "maofan"
 msgid "Phone"

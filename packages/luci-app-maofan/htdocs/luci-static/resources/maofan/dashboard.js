@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-6';
+var VERSION = '1.3.0-7';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -1782,7 +1782,7 @@ function mount(root, api) {
 		};
 		var nlbwNoticeEl = add(el('div', 'mf-notice warn'), [
 			icon('alert', 'mf-notice-svg'),
-			el('span', '', _('Per-device traffic needs nlbwmon or kernel connection tracking counters.', 'maofan'))
+			el('span', '', _('Device totals and wired rates need nlbwmon or connection tracking counters. Wi-Fi rates can use station counters.', 'maofan'))
 		]);
 		nlbwNoticeEl.style.display = 'none';
 
@@ -2176,6 +2176,8 @@ function mount(root, api) {
 			entry.accessText.parentNode.title = rawAccess || accessLabel;
 
 			entry.signalTd.hidden = entry.linkTd.hidden = entry.liveTd.hidden = isOfflineTab;
+			entry.liveTd.title = d.stationRate
+				? _('Wi-Fi traffic includes local transfers and protocol overhead. Retransmissions can make this rate higher than the speed an app reports.', 'maofan') : '';
 			entry.lastSeenTd.style.display = isOfflineTab ? '' : 'none';
 
 			if (isOfflineTab) {
@@ -2727,7 +2729,7 @@ function mount(root, api) {
 		function wrapClientItem(client, isOff) {
 			var t = totals[client.mac];
 			var todayT = todayTotals[client.mac] || { rx: 0, tx: 0 };
-			var r = isOff ? {} : (deviceRates[client.mac] || {});
+			var r = isOff ? {} : (s._stationRates[client.mac] || deviceRates[client.mac] || {});
 			return {
 				client: client,
 				t: t,
@@ -2738,6 +2740,7 @@ function mount(root, api) {
 				dailySeries: dailyByMac[client.mac] || [],
 				rx: r.rx,
 				tx: r.tx,
+				stationRate: !!r.sample,
 				history: r.h || []
 			};
 		}
@@ -2979,6 +2982,7 @@ function mount(root, api) {
 				throw Error(_('Data service unavailable', 'maofan'));
 			errorText = '';
 			s._previous = last;
+			s._stationRates = core.stationRates(s, last && last._stationRates);
 			updateView(s);
 			last = Object.assign({}, s, { _previous: null, history: null });
 			lastTickTime = s.time || Math.floor(Date.now() / 1000);

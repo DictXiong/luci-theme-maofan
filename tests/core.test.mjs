@@ -65,6 +65,47 @@ assert.equal(core.delta(40, 10, 3), 10);
 assert.equal(core.delta(400, 100, 60), null);
 assert.equal(core.delta(400, 100, 60, 120), 5);
 
+// Aggregate bytes on a station need no IP. A second browser repaint must
+// not be counted as a new sample or grow the chart beyond its window.
+const ap = { device: 'ap-mld0', ssid: 'test', connected_time: 300, sample_ms: 5000,
+	tx_bytes: 5000000000, rx_bytes: 7000000000, links: [{ id: 1 }, { id: 2 }] };
+const sample = (w, prev) => core.stationRates({ clients: [
+	{ mac: 'sta', wireless: w }, { mac: 'cable' }
+] }, prev);
+const initial = sample(ap);
+assert.deepEqual(Object.keys(initial), ['sta']);
+assert.equal(initial.sta.rx, null);
+assert.equal(initial.sta.tx, null);
+const second = { ...ap, connected_time: 302, sample_ms: 7500, tx_bytes: 5250000000, rx_bytes: 7000000025 };
+const measured = sample(second, initial);
+assert.equal(core.rate(measured.sta.rx), '800.0 Mbps');
+assert.equal(measured.sta.tx, 10);
+assert.deepEqual(measured.sta.h, [[100000000, 10]]);
+assert.deepEqual(initial.sta.h, []);
+const batched = sample({ ...ap, counter_ms: 4850 });
+const timed = sample({ ...second, counter_ms: 6850 }, batched);
+assert.equal(core.rate(timed.sta.rx), '1.00 Gbps');
+assert.equal(timed.sta.tx, 12.5);
+assert.equal(sample({ ...second, counter_ms: 6850 }, initial).sta.tx, 10);
+assert.equal(sample({ ...second, counter_ms: null }, batched).sta.tx, 10);
+for (const tick of [4850, 4750, 40000])
+	assert.equal(sample({ ...second, counter_ms: tick }, batched).sta.tx, null);
+for (const event of [{ device: 'other' }, { ssid: 'roam' }, { tx_bytes: 2 }, { rx_bytes: 5 },
+	{ sample_ms: 0 }, { sample_ms: 5000 }, { sample_ms: 45000 }, { connected_time: 1 }]) {
+	const next = sample({ ...second, ...event }, initial);
+	assert.equal(next.sta.rx, null);
+	assert.equal(next.sta.tx, null);
+	assert.deepEqual(next.sta.h, []);
+}
+for (const invalid of [null, {}, { ...ap, rx_bytes: -1 }, { ...ap, tx_bytes: '12' }])
+	assert.deepEqual(Object.keys(sample(invalid, initial)), []);
+let idle = measured;
+for (let n = 1; n < 42; n++)
+	idle = sample({ ...second, sample_ms: second.sample_ms + n * 3000, connected_time: second.connected_time + n * 3 }, idle);
+assert.equal(idle.sta.h.length, 30);
+assert.equal(idle.sta.rx, 0);
+assert.equal(idle.sta.tx, 0);
+
 assert.equal(core.cpu([200, 0, 0, 100, 0], [100, 0, 0, 100, 0]), 100);
 assert.equal(core.cpu([100, 0, 0, 200, 0], [100, 0, 0, 100, 0]), 0);
 assert.equal(core.cpu([1, 0, 0, 1, 0], [2, 0, 0, 2, 0]), null);

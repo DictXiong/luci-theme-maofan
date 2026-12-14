@@ -76,6 +76,42 @@ function delta(now, before, seconds, maxWindow) {
 	return (now - before) / seconds;
 }
 
+// Use the existing station samples independently of leases and daily totals.
+// AP TX is a download from the client's perspective. Rates are bytes/s.
+function stationRates(snapshot, previous) {
+	var rates = Object.create(null);
+	(snapshot.clients || []).forEach(function(client) {
+		var w = client.wireless;
+		if (!w || !Number.isSafeInteger(w.tx_bytes) || !Number.isSafeInteger(w.rx_bytes) ||
+		    w.rx_bytes < 0 || w.tx_bytes < 0 || !Number.isFinite(w.sample_ms))
+			return;
+
+		var prev = previous && previous[client.mac];
+		var entry = rates[client.mac] = { sample: w, rx: null, tx: null, h: [] };
+		if (!prev) return;
+		var p = prev.sample;
+		var dt = (w.sample_ms - p.sample_ms) / 1000;
+		if (w.device !== p.device || w.ssid !== p.ssid || dt < 0.5 || dt > 35 ||
+		    (Number.isFinite(w.connected_time) && Number.isFinite(p.connected_time) &&
+		     w.connected_time + 1 < p.connected_time + dt) ||
+		    w.tx_bytes < p.tx_bytes || w.rx_bytes < p.rx_bytes)
+			return;
+
+		// Keep the dump interval for session checks. For batched hardware
+		// counters, divide the byte delta by the interval between batches.
+		if (Number.isFinite(w.counter_ms) && Number.isFinite(p.counter_ms)) {
+			dt = (w.counter_ms - p.counter_ms) / 1000;
+			if (dt <= 0 || dt > 35)
+				return;
+		}
+		entry.rx = delta(w.tx_bytes, p.tx_bytes, dt);
+		entry.tx = delta(w.rx_bytes, p.rx_bytes, dt);
+		entry.h = prev.h.slice(-29);
+		entry.h.push([entry.rx, entry.tx]);
+	});
+	return rates;
+}
+
 function cpu(now, before) {
 	if (!now || !before || now.length !== before.length)
 		return null;
@@ -278,6 +314,7 @@ return baseclass.extend({
 	ipStatus: ipStatus,
 	uplink: uplink,
 	delta: delta,
+	stationRates: stationRates,
 	cpu: cpu,
 	mergeHistory: mergeHistory,
 	rateParts: rateParts,

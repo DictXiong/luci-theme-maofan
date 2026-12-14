@@ -129,6 +129,12 @@ async function run(browser) {
 			mountMesh: async node => { node.textContent = 'Test peer'; return true; },
 			snapshot: async () => {
 				window.reads++;
+				const w = window.data.clients[1].wireless;
+				if (w) {
+					w.sample_ms = 3000 * window.reads;
+					w.tx_bytes = 2 ** 32 + 30000000 * window.reads;
+					w.rx_bytes = 2 ** 32 + 7500000 * window.reads;
+				}
 				return structuredClone(window.data);
 			}
 		});
@@ -139,6 +145,12 @@ async function run(browser) {
 	assert.equal(await rows.first().locator('.mf-wifi-ssid').innerText(), network.ssid);
 	assert.match(await page.locator('.mf-port-item').innerText(), /WAN · LAN\s+10G/);
 	const multi = page.locator('.mf-table tbody tr').filter({ hasText: 'Multi' });
+	const live = multi.locator('.mf-live-td .mf-rate-num');
+	assert.deepEqual(await live.allInnerTexts(), ['—', '—']);
+	await page.waitForFunction(() => window.reads >= 2);
+	assert.deepEqual(await live.allInnerTexts(), ['80.0 Mbps', '20.0 Mbps']);
+	assert.match(await multi.locator('.mf-live-td').getAttribute('title'), /local transfers.*Retransmissions/);
+	assert.match(await page.locator('main').innerText(), /Wi-Fi rates can use station counters/);
 	assert.equal(await multi.locator('.mf-signal').innerText(), '-51 dBm');
 	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num').allInnerTexts(), ['5764.8 Mbps', '4323.5 Mbps']);
 	assert.deepEqual(await page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' })
@@ -175,6 +187,7 @@ async function run(browser) {
 	await page.evaluate(() => { window.data.clients[1].wireless = null; window.data.clients[1].access = 'Wired'; });
 	await page.waitForFunction(n => window.reads > n, reads);
 	assert.equal(await multi.locator('.mf-signal-td').innerText(), '—');
+	assert.deepEqual(await live.allInnerTexts(), ['—', '—']);
 	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num:visible').allInnerTexts(), ['—']);
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);

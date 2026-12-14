@@ -90,7 +90,9 @@ function auxiliary(obj, method) {
 let detached = { foreach: (pkg, section, cb) => cb({ mode: 'ap', ifname: 'ap0', ssid: 'Extra', encryption: 'sae' }) };
 let idle = query_wireless(auxiliary, 'auto', detached, false).list[0];
 check(idle.config.auxiliary && !length(idle.assoc) && detailed == 0, 'idle BSS does not poll iwinfo');
-peers[old] = { authorized: true };
+peers[old] = { authorized: true, bytes: { tx: 549755813888, rx: 9876543210 } };
 let busy = query_wireless(auxiliary, 'auto', detached, true).list[0];
 check(detailed == 1 && busy.assoc[0].bands[0] == '6 GHz', 'active auxiliary BSS has real station data');
+check(busy.assoc[0].rx_bytes == 9876543210 && busy.assoc[0].tx_bytes == 549755813888 &&
+	busy.assoc[0].sample_ms > 0, 'unsigned hostapd counters and monotonic sample time');
 print('link, station and radio tests passed\n');
