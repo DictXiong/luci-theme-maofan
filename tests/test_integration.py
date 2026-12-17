@@ -81,23 +81,23 @@ class IntegrationTests(unittest.TestCase):
 
     def test_zh_catalog(self):
         catalog = (APP / 'po/zh_Hans/maofan.po').read_text()
-        messages = re.findall(r'^msgid ("[^\n]+")\nmsgstr ("[^\n]+")$', catalog, flags=re.M)
+        messages = re.findall(r'^(?:msgctxt "([^"]+)"\n)?msgid ("[^\n]+")\nmsgstr ("[^\n]+")$', catalog, flags=re.M)
         known = {}
-        for key, value in messages:
+        for context, key, value in messages:
             en, zh = json.loads(key), json.loads(value)
-            self.assertNotIn(en, known)
+            self.assertNotIn((context, en), known)
             self.assertTrue(zh)
             self.assertEqual(sorted(re.findall(r'%[sd]', en)), sorted(re.findall(r'%[sd]', zh)), en)
-            known[en] = zh
+            known[context, en] = zh
         for base in (THEME, RESOURCES):
             for file in base.rglob('*'):
                 if file.suffix not in ('.ut', '.js'):
                     continue
                 for text in re.findall(r"_\('([^']+)', 'maofan'\)", file.read_text()):
-                    self.assertIn(text, known, file)
-        self.assertIn('MaoFan dashboard', known)
-        self.assertIn('LAN', known['LAN uplink online'])
-        self.assertNotIn('旁路由', known['LAN uplink'])
+                    self.assertIn(('maofan', text), known, file)
+        self.assertIn(('', 'MaoFan dashboard'), known)
+        self.assertIn('LAN', known['maofan', 'LAN uplink online'])
+        self.assertNotIn('旁路由', known['maofan', 'LAN uplink'])
 
     def test_manual_stun_on_loopback(self):
         # A local RFC 5389 MAPPED-ADDRESS response exercises the native helper.

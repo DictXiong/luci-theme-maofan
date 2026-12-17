@@ -18,6 +18,7 @@ Fresh Full installations select MaoFan. Upgrades that keep settings retain the c
 - A bridged AP discovers physical ports from bridge members. **WAN · LAN** marks a WAN port in the LAN bridge. The upstream gateway is excluded from the client list. Narrow screens show access, rates and traffic on separate lines.
 - MaoFan follows the LuCI language with English source strings and a Simplified Chinese catalog. Choose a built-in gradient or local images under `/www/luci-static/maofan/background/` for the login screen.
 - Save device labels, icons and appearance in `/etc/config/maofan`. Manage leases on the native DHCP page. The theme leaves DHCP, firewall and kernel accounting settings alone.
+- A local MaoFan name takes priority over static DHCP reservations, current leases and LuCI host hints. Offline devices can also retain a previous hostname. Unnamed devices fall back to the vendor or MAC. Client details show the source and the original hostname when available. Clear the name and save to restore automatic naming. Firmware with extended `getHostHints` can identify DNS and mDNS sources.
 - The collector runs only while the theme is selected. History lives in RAM until reboot. Daily per-device totals require kernel accounting or nlbwmon. Disable collection with `maofan.main.collector` or opt into gateway latency probes with `maofan.main.probe_gateway`.
 - **HW configured** describes configuration. **HW flow seen** means at least one conntrack entry carries `HW_OFFLOAD`. Other traffic may use software and per-device counters may be incomplete.
 - NAT testing asks for confirmation and shows the endpoint from `maofan.main.stun_host` and `stun_port`, initially `stun6.gou.fan:3478`. The test uses the system resolver and active IPv4 uplinks. The server can see the public address. Normal page loads require no external services.
@@ -49,7 +50,7 @@ node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
 
-With Playwright and Chromium installed, run `node tests/dashboard-browser.cjs` to exercise port labels, link filtering, keyboard access and narrow screens using synthetic data. It also checks that controls on the diagnostics, interfaces, devices, firewall zones, wireless and MLO pages remain visible after resizing and that MLO summary cards follow dark mode. It intercepts all page requests and needs no router login.
+With Playwright and Chromium installed, run `node tests/dashboard-browser.cjs` to test local name edits, clearing a name, restoring the detected hostname, port labels, link filtering, keyboard access and narrow screens with synthetic data. It also checks that controls on the diagnostics, interfaces, devices, firewall zones, wireless and MLO pages remain visible after resizing and that MLO summary cards follow dark mode. It intercepts all page requests and needs no router login.
 
 On an OpenWrt instance with MaoFan active and `jq` installed, wait for the first history sample and run `sh tests/collector-smoke.sh`. This read-only check watches the same collector process and verifies that history advances across at least one 30-second client refresh cycle.
 

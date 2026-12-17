@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { client_name, host_hints, local_devices } from './client-name.uc';
 import { collect_router_ips } from './wan.uc';
 import { canon_ip, format_display_ip } from './iputil.uc';
 import {
@@ -76,16 +77,7 @@ if (limit != limit || limit < 10)
 if (limit > 500)
 	limit = 500;
 
-// Load custom device names/icons from /etc/config/maofan
-let custom_by_mac = {};
-cfg.foreach('maofan', 'device', (s) => {
-	if (type(s.mac) == 'string') {
-		custom_by_mac[lc(s.mac)] = {
-			name: (type(s.name) == 'string' && length(trim(s.name))) ? trim(s.name) : null,
-			icon: (type(s.icon) == 'string' && length(trim(s.icon))) ? trim(s.icon) : null
-		};
-	}
-});
+let custom_by_mac = local_devices(cfg);
 
 let canon_cache = {};
 let disp_cache = {};
@@ -204,32 +196,30 @@ router_ips[fast_canon('127.0.0.1')] = true;
 router_ips[fast_canon('::1')] = true;
 
 let ip_map = {};
-let verified_client_macs = {};
+let verified = {};
+let hints = host_hints(call);
+
+function client(mac, lease) {
+	let custom = custom_by_mac[mac];
+	let identity = client_name(mac, { custom, hint: hints[mac], lease });
+	return { mac, name: identity.name, icon: custom?.icon ?? null, is_client: true };
+}
 
 // 1) DHCP leases are guaranteed LAN clients
 let leases = call('luci-rpc', 'getDHCPLeases');
 for (let lease in (leases?.dhcp_leases ?? [])) {
-	if (!lease?.ipaddr || !lease?.macaddr)
+	if (!lease?.ipaddr || !lease?.macaddr || lease.expires === 0)
 		continue;
 	let lmac = lc(lease.macaddr);
 	if (router_macs[lmac])
 		continue;
-	verified_client_macs[lmac] = true;
-	let cust = custom_by_mac[lmac];
+	verified[lmac] = client(lmac, lease);
 	let k = fast_canon(lease.ipaddr);
-	if (length(k) && !router_ips[k]) {
-		ip_map[k] = {
-			ip: lease.ipaddr,
-			mac: lmac,
-			name: cust?.name ?? lease.hostname ?? lmac,
-			icon: cust?.icon ?? null,
-			is_client: true
-		};
-	}
+	if (length(k) && !router_ips[k])
+		ip_map[k] = { ...verified[lmac], ip: lease.ipaddr };
 }
 
 // 2) Active LAN neighbor table entries are verified LAN clients
-let hints = call('luci-rpc', 'getHostHints');
 for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	if (!length(line))
 		continue;
@@ -250,42 +240,29 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	let lmac = lc(raw_mac);
 	if (router_macs[lmac])
 		continue;
-	verified_client_macs[lmac] = true;
+	verified[lmac] ??= client(lmac);
 	let k = fast_canon(ip);
-	if (length(k) && !router_ips[k] && !ip_map[k]) {
-		let cust = custom_by_mac[lmac];
-		let hint_name = hints[lmac]?.name ?? hints[uc(lmac)]?.name ?? null;
-		ip_map[k] = { ip: fast_disp(ip), mac: lmac, name: cust?.name ?? hint_name ?? lmac, icon: cust?.icon ?? null, is_client: true };
-	}
+	if (length(k) && !router_ips[k] && !ip_map[k])
+		ip_map[k] = { ...verified[lmac], ip: fast_disp(ip) };
 }
 
 // 3) Enrich from luci-rpc host hints (only mark as client when MAC is verified on LAN or IP is in LAN subnet)
-for (let mac, v in hints) {
-	let lmac = lc(mac);
+for (let lmac, v in hints) {
 	if (router_macs[lmac])
 		continue;
-	let cust = custom_by_mac[lmac];
-	let label = cust?.name ?? v?.name ?? lmac;
-	let ic = cust?.icon ?? null;
+	let device = verified[lmac] ?? client(lmac);
 	for (let ip in (v?.ipaddrs ?? [])) {
 		let k = fast_canon(ip);
-		if (!length(k) || router_ips[k])
-			continue;
-		let is_lan = verified_client_macs[lmac] || is_in_lan_subnet(ip);
-		if (!ip_map[k]) {
-			if (is_lan)
-				ip_map[k] = { ip: fast_disp(ip), mac: lmac, name: label, icon: ic, is_client: true };
-		} else if (!ip_map[k].name || ip_map[k].name == lmac) {
-			ip_map[k].name = label;
-		}
+		if (length(k) && !router_ips[k] && !ip_map[k] && (verified[lmac] || is_in_lan_subnet(ip)))
+			ip_map[k] = { ...device, ip: fast_disp(ip) };
 	}
 	for (let ip6 in (v?.ip6addrs ?? [])) {
 		let k = fast_canon(ip6);
 		if (!length(k) || router_ips[k])
 			continue;
-		if (!ip_map[k] && verified_client_macs[lmac]) {
+		if (!ip_map[k] && verified[lmac]) {
 			let disp6 = (length(ip6) != 39 && index(ip6, '%') < 0) ? lc(ip6) : fast_disp(ip6);
-			ip_map[k] = { ip: disp6, mac: lmac, name: label, icon: ic, is_client: true };
+			ip_map[k] = { ...device, ip: disp6 };
 		}
 	}
 }

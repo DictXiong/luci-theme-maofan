@@ -2209,12 +2209,22 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 	var allocVal = el('strong', 'mf-dr-kv-val', '—');
 	var allocRow = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', _('Assignment', 'maofan')), allocVal]);
 
+	var sourceVal = el('strong', 'mf-dr-kv-val', '—');
+	var sourceRow = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', _('Name source', 'maofan')), sourceVal]);
+	var sourceNames = {
+		custom: _('Local name', 'maofan'),
+		static: _('Static DHCP lease', 'maofan'), dhcp: _('Dynamic DHCP lease', 'maofan'),
+		dns: 'DNS PTR', mdns: 'mDNS', ethers: '/etc/ethers',
+		hint: _('Host hint', 'maofan'), history: _('History', 'maofan'),
+		vendor: _('MAC vendor', 'maofan'), mac: 'MAC'
+	};
+
 	var origHostVal = el('strong', 'mf-dr-kv-val', '—');
 	var origHostRow = add(el('div', 'mf-dr-kv'), [el('span', 'mf-note', _('Original hostname', 'maofan')), origHostVal]);
 
 	var netSection = add(el('div', 'mf-dr-section'), [
 		el('div', 'mf-dr-sec-title', _('Network information', 'maofan')),
-		add(el('div', 'mf-dr-kv-list'), [ipv6Row, allocRow, origHostRow])
+		add(el('div', 'mf-dr-kv-list'), [ipv6Row, allocRow, sourceRow, origHostRow])
 	]);
 
 	add(body, [identityBlock, editPanel, trafficSection, qualitySection, netSection]);
@@ -2272,7 +2282,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		if (editOpen && currentData) {
 			var c = currentData.client;
 			editNameInput.value = c.custom_name || '';
-			editNameInput.placeholder = (_('Name (default:', 'maofan') + ' ') + (c.hostname || c.mac) + ')';
+			editNameInput.placeholder = (_('Name (default:', 'maofan') + ' ') + (c.hostname || c.vendor || c.mac) + ')';
 			editAccessSelect.value = c.custom_access || 'auto';
 			selectedIcon = c.icon || 'auto';
 			updateIconPickerSelection();
@@ -2486,9 +2496,13 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			ipv6Row.style.display = 'none';
 		}
 		setText(allocVal, c.dhcp_static ? _('Static DHCP lease', 'maofan') : (c.dhcp_expires != null ? _('Dynamic DHCP lease', 'maofan') : _('Static address / unknown', 'maofan')));
-		if (c.custom_name && c.hostname && c.hostname !== c.custom_name) {
+		var source = sourceNames[c.name_source];
+		sourceRow.style.display = source ? '' : 'none';
+		setText(sourceVal, source || '');
+		if (c.hostname && c.hostname !== c.mac && c.hostname !== c.name) {
 			origHostRow.style.display = '';
-			setText(origHostVal, c.hostname);
+			var origin = sourceNames[c.hostname_source];
+			setText(origHostVal, c.hostname + (origin ? ' (' + origin + ')' : ''));
 		} else {
 			origHostRow.style.display = 'none';
 		}

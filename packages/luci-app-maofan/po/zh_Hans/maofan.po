@@ -1905,3 +1905,19 @@ msgstr "显示全部在线终端（%d）"
 msgctxt "maofan"
 msgid "Show all offline clients (%d)"
 msgstr "显示全部离线终端（%d）"
+
+msgctxt "maofan"
+msgid "Name source"
+msgstr "名称来源"
+
+msgctxt "maofan"
+msgid "Local name"
+msgstr "本机备注"
+
+msgctxt "maofan"
+msgid "Host hint"
+msgstr "主机提示"
+
+msgctxt "maofan"
+msgid "MAC vendor"
+msgstr "MAC 厂商"

@@ -112,7 +112,8 @@ async function run(browser) {
 		radios: [network, ...['ap1', 'ap2'].map(device => ({
 			device, ssid: 'Extra ' + device, auxiliary: true, clients: 0, links: [links[2]]
 		}))],
-		clients: [station('Legacy', 1, [0]), station('Multi', 2, [1, 2])],
+		clients: [station('Legacy', 1, [0]), { ...station('Multi', 2, [1, 2]),
+			hostname: 'laptop<test>', hostname_source: 'dns', custom_name: 'Multi', name_source: 'custom' }],
 		offline_clients: [{ name: 'Past', mac: '02:00:00:00:00:03', last_seen: 9000, online: false }]
 	};
 	await page.evaluate(({ scripts, data }) => {
@@ -127,6 +128,13 @@ async function run(browser) {
 		window.unmount = modules.dashboard.mount(document.querySelector('main'), {
 			urls: { mesh: '/admin/network/wrtmesh' },
 			mountMesh: async node => { node.textContent = 'Test peer'; return true; },
+			deviceSave: async (mac, name) => {
+				const client = window.data.clients.find(c => c.mac === mac);
+				client.custom_name = name;
+				client.name = name || client.hostname;
+				client.name_source = name ? 'custom' : client.hostname_source;
+				return { ok: true };
+			},
 			snapshot: async () => {
 				window.reads++;
 				const w = window.data.clients[1].wireless;
@@ -191,6 +199,28 @@ async function run(browser) {
 	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num:visible').allInnerTexts(), ['—']);
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
+	await multi.locator('.mf-dev-name').click();
+	await page.waitForSelector('.mf-dr-name:visible', { timeout: 3000 });
+	assert.equal(await page.locator('.mf-dr-name:visible').innerText(), 'Multi');
+	const detail = await page.locator('.mf-dr-kv:visible').allInnerTexts();
+	assert.ok(detail.some(text => text.includes('Local name')), detail);
+	assert.ok(detail.some(text => text.includes('laptop<test> (DNS PTR)')), detail);
+	assert.equal(await page.locator('.mf-dr-kv test').count(), 0);
+	await page.locator('.mf-dr-edit-btn:visible').click();
+	const input = page.locator('.mf-dr-edit-panel input:visible').first();
+	assert.equal(await input.inputValue(), 'Multi');
+	assert.match(await input.getAttribute('placeholder'), /laptop<test>/);
+	const save = page.locator('.mf-dr-edit-actions .mf-primary:visible');
+	for (const name of ['My laptop', '']) {
+		await input.fill(name);
+		await save.click();
+		await page.waitForFunction(expected => document.querySelector('.mf-dr-name').textContent === expected,
+			name || 'laptop<test>');
+		assert.equal(await page.locator('.mf-dr-name test').count(), 0);
+		await page.locator('.mf-dr-edit-btn:visible').click();
+		assert.equal(await input.inputValue(), name);
+	}
+	assert.match(await page.locator('.mf-dr-kv:visible').filter({ hasText: 'Name source' }).innerText(), /DNS PTR/);
 	await page.evaluate(() => window.unmount());
 	await checkNativeControls(page);
 	assert.deepEqual(errors, []);

@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { client_name, host_hints, local_devices } from './client-name.uc';
 import { discover_wans, strip_vlan, lan_parent, lan_gateway, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { band_names, station_access, format_custom_access } from './links.uc';
@@ -166,10 +167,7 @@ let cpu_temp = length(cpu_temps)
 	? max(...cpu_temps)
 	: (length(other_temps) ? max(...other_temps) : (length(acpi_temps) ? max(...acpi_temps) : null));
 
-let hints = call('luci-rpc', 'getHostHints');
-let names = {};
-for (let mac, v in hints)
-	names[lc(mac)] = v;
+let names = host_hints(call);
 
 const STATE_RANK = {
 	REACHABLE: 5,
@@ -213,7 +211,6 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	if (!entry) {
 		entry = {
 			mac,
-			name: names[mac]?.name ?? mac,
 			ip: null,
 			ipv6: null,
 			device: m[2],
@@ -253,23 +250,12 @@ for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
 	}
 }
 
-// Load custom device names, icons & access overrides from /etc/config/maofan
-let custom_devices = {};
-cfg.foreach('maofan', 'device', (s) => {
-	if (type(s.mac) == 'string') {
-		let acc = (type(s.access) == 'string' && length(trim(s.access))) ? lc(trim(s.access)) : null;
-		custom_devices[lc(s.mac)] = {
-			name: (type(s.name) == 'string' && length(trim(s.name))) ? trim(s.name) : null,
-			icon: (type(s.icon) == 'string' && length(trim(s.icon))) ? trim(s.icon) : null,
-			access: format_custom_access(acc) ? acc : null
-		};
-	}
-});
+let custom_devices = local_devices(cfg);
 
 // Load DHCP leases & static host bindings
 let dhcp_leases_map = {};
 for (let lease in (call('luci-rpc', 'getDHCPLeases').dhcp_leases ?? [])) {
-	if (lease?.macaddr)
+	if (lease?.macaddr && lease.expires !== 0)
 		dhcp_leases_map[lc(lease.macaddr)] = lease;
 }
 
@@ -570,7 +556,6 @@ for (let mac in keys(wireless)) {
 	let n = neigh_clients[mac];
 	online_map[mac] = n ?? {
 		mac,
-		name: names[mac]?.name ?? mac,
 		ip: null,
 		ipv6: null,
 		device: lan?.l3_device ?? 'br-lan',
@@ -592,29 +577,21 @@ for (let mac, n in neigh_clients) {
 
 let client_list = [];
 for (let mac, client in online_map) {
-	// Fall back to luci-rpc host hints / DHCP leases for IPv4 if neighbor table only had IPv6
-	let ip = client.ip;
-	if (!ip && type(names[mac]?.ipaddrs) == 'array' && length(names[mac].ipaddrs))
-		ip = names[mac].ipaddrs[0];
-	if (!ip && dhcp_leases_map[mac]?.ipaddr)
-		ip = dhcp_leases_map[mac].ipaddr;
-	if (!ip && static_hosts[mac]?.ip)
-		ip = static_hosts[mac].ip;
-	if (!ip && client.ipv6)
-		ip = client.ipv6;
-
 	let cust = custom_devices[mac];
-	let orig_name = names[mac]?.name ?? dhcp_leases_map[mac]?.hostname ?? static_hosts[mac]?.name ?? mac;
-	let display_name = cust?.name ?? orig_name;
 	let w = wireless[mac] ?? null;
-	let lease = dhcp_leases_map[mac] ?? null;
+	let lease = dhcp_leases_map[mac];
+	let hint = names[mac];
+	let fixed = static_hosts[mac];
+	let identity = client_name(mac, { custom: cust, hint, lease, fixed });
+	let ipv6 = client.ipv6 ?? hint?.ip6addrs?.[0] ?? null;
+	let ip = client.ip ?? hint?.ipaddrs?.[0] ?? lease?.ipaddr ?? fixed?.ip ?? ipv6;
 	let ccount = 0;
 	let seen_cip = {};
 	let cand_ips = [];
 	if (ip) push(cand_ips, ip);
 	if (client.ipv6) push(cand_ips, client.ipv6);
-	for (let hi in (names[mac]?.ipaddrs ?? [])) push(cand_ips, hi);
-	for (let hi6 in (names[mac]?.ip6addrs ?? [])) push(cand_ips, hi6);
+	for (let hi in (hint?.ipaddrs ?? [])) push(cand_ips, hi);
+	for (let hi6 in (hint?.ip6addrs ?? [])) push(cand_ips, hi6);
 	for (let ci in cand_ips) {
 		if (!length(ci))
 			continue;
@@ -634,13 +611,10 @@ for (let mac, client in online_map) {
 
 	push(client_list, {
 		mac: client.mac,
-		name: display_name,
-		hostname: orig_name,
-		custom_name: cust?.name ?? null,
+		...identity,
 		custom_access: cust?.access ?? null,
 		icon: cust?.icon ?? null,
-		ip: ip,
-		ipv6: client.ipv6,
+		ip, ipv6,
 		device: client.device,
 		state: client.state,
 		online: true,
@@ -649,7 +623,7 @@ for (let mac, client in online_map) {
 		signal: w?.signal ?? null,
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
-		dhcp_static: !!static_hosts[mac],
+		dhcp_static: !!fixed,
 		conns: ccount
 	});
 }
@@ -1125,11 +1099,10 @@ for (let mac in keys(offline_candidates)) {
 	let known = known_map[mac] ?? {};
 	let cust = custom_devices[mac];
 	let lease = dhcp_leases_map[mac] ?? null;
-	let shost = static_hosts[mac] ?? null;
+	let fixed = static_hosts[mac];
 	let hint = names[mac] ?? null;
-	let orig_name = hint?.name ?? lease?.hostname ?? shost?.name ?? known.name ?? mac;
-	let display_name = cust?.name ?? orig_name;
-	let ip = known.ip ?? lease?.ipaddr ?? shost?.ip ?? (type(hint?.ipaddrs) == 'array' && length(hint.ipaddrs) ? hint.ipaddrs[0] : null);
+	let identity = client_name(mac, { custom: cust, hint, lease, fixed, known });
+	let ip = known.ip ?? lease?.ipaddr ?? fixed?.ip ?? hint?.ipaddrs?.[0] ?? null;
 	if ((lan_self_ip && ip == lan_self_ip) || upstream_macs[mac] || (lan_hop && ip == lan_hop))
 		continue;
 	let has_traffic = ((totals[mac]?.rx ?? 0) + (totals[mac]?.tx ?? 0)) > 0 ||
@@ -1143,17 +1116,15 @@ for (let mac in keys(offline_candidates)) {
 		}
 	}
 	// Filter out anonymous lingering IPv6-only noise MACs (no IPv4, no name, no traffic, no lease/static/custom)
-	if (!ip && display_name == mac && !has_traffic && !lease && !shost && !cust)
+	if (!ip && identity.name == mac && !has_traffic && !lease && !fixed && !cust)
 		continue;
 	let last_seen = (type(known.last_seen) == 'int' || type(known.last_seen) == 'double') ? +known.last_seen : null;
 	push(offline_list, {
 		mac: mac,
-		name: display_name,
-		hostname: orig_name,
-		custom_name: cust?.name ?? null,
+		...identity,
 		icon: cust?.icon ?? null,
 		ip: ip,
-		ipv6: known.ipv6 ?? null,
+		ipv6: known.ipv6 ?? hint?.ip6addrs?.[0] ?? null,
 		device: lan.l3_device ?? 'br-lan',
 		state: 'OFFLINE',
 		online: false,
@@ -1163,7 +1134,7 @@ for (let mac in keys(offline_candidates)) {
 		signal: null,
 		wireless: null,
 		dhcp_expires: lease?.expires ?? null,
-		dhcp_static: !!static_hosts[mac],
+		dhcp_static: !!fixed,
 		conns: 0
 	});
 }

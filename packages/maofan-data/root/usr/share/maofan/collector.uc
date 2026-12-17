@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { host_hints } from './client-name.uc';
 import { sample_conntrack_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
 import { discover_wans, lan_gateway, sample_wan_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
@@ -406,10 +407,7 @@ function poll_known_clients(now_ts, wan_info) {
 	if (!lan_dev)
 		return false;
 
-	let hints = ubus_call('luci-rpc', 'getHostHints');
-	let names = {};
-	for (let mac, v in hints)
-		names[lc(mac)] = v;
+	let names = host_hints(ubus_call);
 
 	let wifi_access = {};
 	let wifi_res = query_wireless(ubus_call, wifi_query_mode, cursor(), false);
@@ -473,8 +471,8 @@ function poll_known_clients(now_ts, wan_info) {
 	let changed = false;
 	for (let mac, info in seen_now) {
 		let prev = known_clients[mac] ?? {};
-		let ip = info.ip ?? (type(names[mac]?.ipaddrs) == 'array' ? names[mac].ipaddrs[0] : null) ?? prev.ip ?? null;
-		let ipv6 = info.ipv6 ?? prev.ipv6 ?? null;
+		let ip = info.ip ?? names[mac]?.ipaddrs?.[0] ?? prev.ip ?? null;
+		let ipv6 = info.ipv6 ?? names[mac]?.ip6addrs?.[0] ?? prev.ipv6 ?? null;
 		let hname = names[mac]?.name ?? prev.name ?? null;
 		// Skip anonymous IPv6-only ghost entries without Wi-Fi association, IPv4, or hostname
 		if (!wifi_access[mac] && !ip && !hname)

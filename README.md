@@ -18,6 +18,7 @@ Full 全新安装默认使用猫点饭。保留配置升级时会沿用已安装
 - 桥接 AP 按网桥成员识别物理接口。标为 **WAN · LAN** 的接口使用机身 WAN 口接入 LAN 网桥。上游网关不计入桥内终端。窄屏客户端列表会分行显示接入方式、速率和流量。
 - 主题使用 LuCI 的英文文案和简体中文翻译。登录背景默认是内置渐变，也可在主题设置里选择路由器本地图片。图片目录为 `/www/luci-static/maofan/background/`。
 - 设备备注、图标和外观偏好保存到 `/etc/config/maofan`。静态租约在原生 DHCP 页面管理。主题不会更改 DHCP、防火墙或内核连接计数设置。
+- 设备名称优先使用 MaoFan 本机备注，随后使用静态 DHCP 预留、有效租约和 LuCI 主机提示。离线设备还可沿用历史主机名。仍无名称时显示厂商或 MAC。设备详情显示名称来源和可用的原始主机名。清空备注并保存即可恢复自动名称。支持扩展 `getHostHints` 的固件可提供 DNS 和 mDNS 来源。
 - 仪表盘采集器只在猫点饭启用时运行。历史数据保存在内存，重启后清空。内核未启用流量计数且缺少 nlbwmon 时，部分累计统计不可用。可通过 `maofan.main.collector` 关闭采集，或通过 `maofan.main.probe_gateway` 单独启用网关延迟探测。
 - **硬件已配置** 表示开启了相应配置。**已有硬件卸载** 表示当前连接跟踪表中出现了 `HW_OFFLOAD`，仅代表部分会话。卸载流量可能使设备统计不完整。
 - NAT 检测需要手动确认。确认框显示 `maofan.main.stun_host` 和 `stun_port` 指定的目标，默认是 `stun6.gou.fan:3478`。检测通过系统解析器和在线 IPv4 上联发送 STUN 请求，服务器可看到公网地址。日常打开页面无需访问外部服务。
@@ -49,7 +50,7 @@ node --test tests/*.test.mjs
 for test in tests/*.test.uc; do ucode "$test" || exit 1; done
 ```
 
-安装 Playwright 和 Chromium 后，运行 `node tests/dashboard-browser.cjs` 可用模拟数据验证端口、频段筛选、键盘操作和窄屏布局。测试还会检查网络诊断、接口、设备、防火墙区域、无线和 MLO 页面的操作按钮在切换屏幕宽度后是否可见，以及 MLO 统计卡片能否跟随深色模式。测试会拦截页面的全部请求，无需登录路由器。
+安装 Playwright 和 Chromium 后，运行 `node tests/dashboard-browser.cjs` 可用模拟数据验证本机备注的编辑和清除、原始主机名的显示、端口、频段筛选、键盘操作和窄屏布局。测试还会检查网络诊断、接口、设备、防火墙区域、无线和 MLO 页面的操作按钮在切换屏幕宽度后是否可见，以及 MLO 统计卡片能否跟随深色模式。测试会拦截页面的全部请求，无需登录路由器。
 
 在已启用 MaoFan、已生成首条历史记录且安装了 `jq` 的 OpenWrt 实例上，运行 `sh tests/collector-smoke.sh`。该测试只读，跨越至少一次 30 秒的客户端刷新周期，检查采集进程是否重启、历史采样是否持续更新。
 
