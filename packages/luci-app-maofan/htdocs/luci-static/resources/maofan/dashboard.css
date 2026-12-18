@@ -1177,6 +1177,17 @@ html[data-darkmode="true"] .mf-dot.is-down {
 	white-space: nowrap;
 }
 
+/* Keep the table column sized by the band, even for long SSIDs. */
+.mf-access-ssid {
+	display: block;
+	contain: inline-size;
+	color: var(--mf-muted);
+	font-size: 11px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .mf-acc-svg {
 	width: 16px;
 	height: 16px;
@@ -4921,6 +4932,24 @@ html[data-darkmode="true"] .mf-sort-menu {
 
 	.mf-table .mf-access-td { grid-row: 1; }
 	.mf-table .mf-signal-td { grid-row: 2; }
+
+	/* Share the top line equally without changing the three rate columns. */
+	.mf-table .mf-has-ssid td:first-child {
+		grid-column: 1 / -1;
+		width: calc(50% - 3px);
+	}
+	.mf-table .mf-has-ssid .mf-access-td {
+		grid-column: 1 / -1;
+		justify-self: end;
+		max-width: calc(50% - 3px);
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.mf-table .mf-access-ssid {
+		contain: none;
+	}
+
 	.mf-table .mf-row-offline .mf-access-td { grid-row: 1 / 3; }
 	.mf-table .mf-lastseen-cell { grid-column: 1 / 3; }
 
@@ -4931,6 +4960,7 @@ html[data-darkmode="true"] .mf-sort-menu {
 
 	.mf-table .mf-access-cell {
 		gap: 4px;
+		flex: none;
 		white-space: normal;
 	}
 

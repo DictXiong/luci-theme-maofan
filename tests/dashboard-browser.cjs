@@ -154,6 +154,11 @@ async function run(browser) {
 	assert.match(await page.locator('.mf-port-item').innerText(), /WAN · LAN\s+10G/);
 	const multi = page.locator('.mf-table tbody tr').filter({ hasText: 'Multi' });
 	const live = multi.locator('.mf-live-td .mf-rate-num');
+	const ssid = multi.locator('.mf-access-ssid');
+	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'MLO');
+	assert.equal(await ssid.textContent(), network.ssid);
+	assert.equal(await ssid.locator('test').count(), 0);
+	assert.ok((await multi.locator('.mf-access-td').getAttribute('title')).includes(network.ssid));
 	assert.deepEqual(await live.allInnerTexts(), ['—', '—']);
 	await page.waitForFunction(() => window.reads >= 2);
 	assert.deepEqual(await live.allInnerTexts(), ['80.0 Mbps', '20.0 Mbps']);
@@ -170,6 +175,17 @@ async function run(browser) {
 		const wifi = await page.locator('.mf-wifi-card').boundingBox();
 		const mesh = await page.locator('.mf-mesh').boundingBox();
 		assert.deepEqual([mesh.x, mesh.width], [wifi.x, wifi.width], 'Mesh aligns with Wi-Fi at ' + width);
+		const panel = await page.locator('.mf-table-wrap').boundingBox();
+		const band = await multi.locator('.mf-access-cell').boundingBox();
+		const name = await ssid.boundingBox();
+		assert.ok(name.width > 0, 'SSID hidden at ' + width);
+		if (panel.width <= 510) {
+			assert.ok(name.x >= band.x + band.width && Math.abs(name.y - band.y) < 3, 'SSID inline at ' + width);
+			const device = await multi.locator('.mf-dev-cell').boundingBox();
+			assert.ok(device.x + device.width <= band.x, 'device overlaps band at ' + width);
+		} else {
+			assert.ok(name.y >= band.y + band.height - 1, 'SSID below band at ' + width);
+		}
 		const clipped = await page.locator('.mf-table-wrap,.mf-table td,.mf-rate-cell,.mf-signal,.mf-wifi-link,.mf-wifi-row,.mf-port-item').evaluateAll(
 			nodes => nodes.filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2).map(n => n.className));
 		assert.deepEqual(clipped, [], 'clipped at ' + width);
@@ -177,6 +193,7 @@ async function run(browser) {
 	const clear = page.locator('.mf-wf-filter-clear'), names = page.locator('.mf-dev-name:visible');
 	await page.locator('.mf-client-tabs button').last().click();
 	assert.deepEqual(await names.allInnerTexts(), ['Past']);
+	assert.equal(await page.locator('.mf-access-ssid:visible').count(), 0);
 	assert.equal(await page.locator('.mf-signal-td:visible,.mf-link-td:visible,.mf-live-td:visible').count(), 0);
 	assert.equal(await page.locator('.mf-lastseen-cell:visible').count(), 1);
 	await page.locator('.mf-client-tabs button').first().click();
@@ -192,7 +209,11 @@ async function run(browser) {
 	await page.locator('.mf-wifi-extra summary').press('Enter');
 	assert.equal(await rows.count(), 3);
 	const reads = await page.evaluate(() => window.reads);
-	await page.evaluate(() => { window.data.clients[1].wireless = null; window.data.clients[1].access = 'Wired'; });
+	await page.evaluate(() => {
+		window.data.clients[0].wireless.ssid = '';
+		window.data.clients[1].wireless = null;
+		window.data.clients[1].access = 'Wired';
+	});
 	await page.waitForFunction(n => window.reads > n, reads);
 	assert.equal(await multi.locator('.mf-signal-td').innerText(), '—');
 	assert.deepEqual(await live.allInnerTexts(), ['—', '—']);
@@ -200,6 +221,9 @@ async function run(browser) {
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
 	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Wired');
+	assert.equal(await page.locator('.mf-access-ssid:visible').count(), 0);
+	assert.equal(await ssid.textContent(), '');
+	assert.equal(await multi.locator('.mf-access-td').getAttribute('title'), 'Wired');
 	await page.evaluate(() => { window.data.clients[1].access = 'Other LAN'; });
 	await page.waitForFunction(() => Array.from(document.querySelectorAll('.mf-access-cell'))
 		.some(el => el.textContent === 'Other LAN'));

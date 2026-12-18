@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-9';
+var VERSION = '1.3.0-10';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -2078,8 +2078,10 @@ function mount(root, api) {
 
 		var accessIcoWrap = el('span', 'mf-access-ico');
 		var accessText = el('span', '', '');
-		var accessTd = el('td', 'mf-access-td');
-		accessTd.appendChild(add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText]));
+		var accessSSID = el('bdi', 'mf-access-ssid');
+		var accessTd = add(el('td', 'mf-access-td'), [
+			add(el('div', 'mf-access-cell'), [accessIcoWrap, accessText]), accessSSID
+		]);
 
 		var signalTd = el('td', 'mf-signal-td');
 		var linkDown = deviceRate(true), linkUp = deviceRate(false);
@@ -2113,6 +2115,7 @@ function mount(root, api) {
 			accessType: null,
 			accessIcoWrap: accessIcoWrap,
 			accessText: accessText,
+			accessSSID: accessSSID,
 			signalTd: signalTd,
 			linkTd: linkTd,
 			linkDown: linkDown.value,
@@ -2167,10 +2170,15 @@ function mount(root, api) {
 				entry.accessIcoWrap.replaceChildren(icon(access.icon, 'mf-acc-svg'));
 			}
 			var accessLabel = access.label.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi';
-			if (access.icon === 'wifi' && d.client.wireless && !d.client.custom_access && d.client.wireless.bands && d.client.wireless.bands.length > 1)
+			var wifi = !isOfflineTab && access.icon === 'wifi' && d.client.wireless;
+			if (wifi && !d.client.custom_access && wifi.bands && wifi.bands.length > 1)
 				accessLabel = 'MLO';
+			var ssid = (wifi && wifi.ssid) || '';
 			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = access.label;
+			setText(entry.accessSSID, ssid);
+			entry.accessSSID.hidden = !ssid;
+			entry.tr.classList.toggle('mf-has-ssid', !!ssid);
+			entry.accessSSID.parentNode.title = ssid ? access.label + '\n' + ssid : access.label;
 
 			entry.signalTd.hidden = entry.linkTd.hidden = entry.liveTd.hidden = isOfflineTab;
 			entry.liveTd.title = d.stationRate
