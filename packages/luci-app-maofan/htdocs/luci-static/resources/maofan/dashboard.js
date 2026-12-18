@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-10';
+var VERSION = '1.3.0-11';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -2050,7 +2050,7 @@ function mount(root, api) {
 		}
 	}
 
-	function deviceRate(down, spark) {
+	function deviceTrafficLine(down, spark) {
 		var label = down ? _('Download (AP TX)', 'maofan') : _('Upload (AP RX)', 'maofan');
 		var value = el('span', 'mf-rate-num', '—');
 		var line = add(el('span', 'mf-rate-cell'), [
@@ -2084,16 +2084,19 @@ function mount(root, api) {
 		]);
 
 		var signalTd = el('td', 'mf-signal-td');
-		var linkDown = deviceRate(true), linkUp = deviceRate(false);
+		var linkDown = deviceTrafficLine(true), linkUp = deviceTrafficLine(false);
 		var linkTd = add(el('td', 'mf-link-td'), [linkDown.line, linkUp.line]);
 		var downSpark = el('span', 'mf-spark-wrap'), upSpark = el('span', 'mf-spark-wrap');
-		var down = deviceRate(true, downSpark), up = deviceRate(false, upSpark);
+		var down = deviceTrafficLine(true, downSpark), up = deviceTrafficLine(false, upSpark);
 		var liveTd = add(el('td', 'mf-live-td'), [down.line, up.line]);
 
 		var lastSeenTd = el('td', 'mf-lastseen-cell', '—');
 		lastSeenTd.style.display = 'none';
 
-		var totalTd = el('td', 'is-right mf-total-cell', '—');
+		var totalDown = deviceTrafficLine(true), totalUp = deviceTrafficLine(false);
+		var totalTd = add(el('td', 'is-right mf-total-cell'), [
+			add(el('span', 'mf-total-pair'), [totalDown.line, totalUp.line])
+		]);
 
 		linkTd.dataset.label = ui.colLinkTh.textContent;
 		liveTd.dataset.label = ui.colLiveTh.textContent;
@@ -2126,7 +2129,9 @@ function mount(root, api) {
 			upSpark: upSpark,
 			upText: up.value,
 			lastSeenTd: lastSeenTd,
-			totalTd: totalTd
+			totalTd: totalTd,
+			totalDown: totalDown.value,
+			totalUp: totalUp.value
 		};
 	}
 
@@ -2161,7 +2166,7 @@ function mount(root, api) {
 			entry.tr.classList.toggle('mf-row-offline', isOfflineTab);
 			setText(entry.nameStrong, d.client.name);
 			entry.nameStrong.title = d.client.name;
-			entry.totalTd.dataset.label = ui.totalColTh.textContent;
+			entry.totalTd.dataset.label = trafficPeriodMode === 'today' ? ui.totalColTh.textContent : _('Traffic', 'maofan');
 			setText(entry.ipSmall, d.client.ip || d.client.mac);
 
 			var access = core.clientAccess(d.client);
@@ -2177,7 +2182,6 @@ function mount(root, api) {
 			setText(entry.accessText, accessLabel);
 			setText(entry.accessSSID, ssid);
 			entry.accessSSID.hidden = !ssid;
-			entry.tr.classList.toggle('mf-has-ssid', !!ssid);
 			entry.accessSSID.parentNode.title = ssid ? access.label + '\n' + ssid : access.label;
 
 			entry.signalTd.hidden = entry.linkTd.hidden = entry.liveTd.hidden = isOfflineTab;
@@ -2207,7 +2211,8 @@ function mount(root, api) {
 
 			var showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
 			var hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
-			setText(entry.totalTd, hasTraffic ? core.bytes(showT.rx + showT.tx) : '—');
+			setText(entry.totalDown, hasTraffic ? core.bytes(showT.rx) : '—');
+			setText(entry.totalUp, hasTraffic ? core.bytes(showT.tx) : '—');
 
 			desiredNodes.push(entry.tr);
 		});

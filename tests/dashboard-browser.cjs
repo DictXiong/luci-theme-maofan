@@ -86,6 +86,25 @@ async function checkNativeControls(page) {
 	}
 }
 
+async function checkCompactAlignment(row) {
+	const offsets = await row.evaluate(tr => {
+		const mid = selector => {
+			const box = tr.querySelector(selector).getBoundingClientRect();
+			return box.top + box.height / 2;
+		};
+		return {
+			band: mid('.mf-access-cell') - mid('.mf-dev-name'),
+			signal: mid('.mf-signal') - mid('.mf-dev-meta small'),
+			linkDown: mid('.mf-link-td .mf-down') - mid('.mf-live-td .mf-down'),
+			linkUp: mid('.mf-link-td .mf-up') - mid('.mf-live-td .mf-up'),
+			totalDown: mid('.mf-total-cell .mf-down') - mid('.mf-live-td .mf-down'),
+			totalUp: mid('.mf-total-cell .mf-up') - mid('.mf-live-td .mf-up')
+		};
+	});
+	for (const [key, value] of Object.entries(offsets))
+		assert.ok(Math.abs(value) <= 1, key + ' misaligned by ' + value + 'px');
+}
+
 async function run(browser) {
 	const page = await browser.newPage();
 	page.setDefaultTimeout(5000);
@@ -114,6 +133,13 @@ async function run(browser) {
 		}))],
 		clients: [station('Legacy', 1, [0]), { ...station('Multi', 2, [1, 2]),
 			hostname: 'laptop<test>', hostname_source: 'dns', custom_name: 'Multi', name_source: 'custom' }],
+		accounting: {
+			today: { '02:00:00:00:00:02': { rx: 512 * 2 ** 20, tx: 0 } },
+			totals: {
+				'02:00:00:00:00:02': { rx: 2 ** 30, tx: 32 * 2 ** 20 },
+				'02:00:00:00:00:03': { rx: 0, tx: 77 * 1024 }
+			}
+		},
 		offline_clients: [{ name: 'Past', mac: '02:00:00:00:00:03', last_seen: 9000, online: false }]
 	};
 	await page.evaluate(({ scripts, data }) => {
@@ -154,6 +180,10 @@ async function run(browser) {
 	assert.match(await page.locator('.mf-port-item').innerText(), /WAN · LAN\s+10G/);
 	const multi = page.locator('.mf-table tbody tr').filter({ hasText: 'Multi' });
 	const live = multi.locator('.mf-live-td .mf-rate-num');
+	const traffic = multi.locator('.mf-total-cell .mf-rate-num');
+	assert.deepEqual(await traffic.allInnerTexts(), ['512.0 MB', '0 KB']);
+	assert.deepEqual(await page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' })
+		.locator('.mf-total-cell .mf-rate-num').allInnerTexts(), ['—', '—']);
 	const ssid = multi.locator('.mf-access-ssid');
 	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'MLO');
 	assert.equal(await ssid.textContent(), network.ssid);
@@ -180,6 +210,7 @@ async function run(browser) {
 		const name = await ssid.boundingBox();
 		assert.ok(name.width > 0, 'SSID hidden at ' + width);
 		if (panel.width <= 510) {
+			await checkCompactAlignment(multi);
 			assert.ok(name.x >= band.x + band.width && Math.abs(name.y - band.y) < 3, 'SSID inline at ' + width);
 			const device = await multi.locator('.mf-dev-cell').boundingBox();
 			assert.ok(device.x + device.width <= band.x, 'device overlaps band at ' + width);
@@ -190,12 +221,18 @@ async function run(browser) {
 			nodes => nodes.filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2).map(n => n.className));
 		assert.deepEqual(clipped, [], 'clipped at ' + width);
 	}
+	const period = page.locator('.mf-dev-head-right .mf-seg-btn');
+	await period.last().click();
+	assert.deepEqual(await traffic.allInnerTexts(), ['1.0 GB', '32.0 MB']);
+	await checkCompactAlignment(multi);
 	const clear = page.locator('.mf-wf-filter-clear'), names = page.locator('.mf-dev-name:visible');
 	await page.locator('.mf-client-tabs button').last().click();
 	assert.deepEqual(await names.allInnerTexts(), ['Past']);
 	assert.equal(await page.locator('.mf-access-ssid:visible').count(), 0);
 	assert.equal(await page.locator('.mf-signal-td:visible,.mf-link-td:visible,.mf-live-td:visible').count(), 0);
 	assert.equal(await page.locator('.mf-lastseen-cell:visible').count(), 1);
+	assert.deepEqual(await page.locator('.mf-total-cell:visible .mf-rate-num').allInnerTexts(), ['0 KB', '77 KB']);
+	await period.first().click();
 	await page.locator('.mf-client-tabs button').first().click();
 	for (const [i, name] of ['Legacy', 'Multi', 'Multi'].entries()) {
 		await rows.first().locator('.mf-wifi-link button').nth(i).click();
@@ -223,6 +260,7 @@ async function run(browser) {
 	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Wired');
 	assert.equal(await page.locator('.mf-access-ssid:visible').count(), 0);
 	assert.equal(await ssid.textContent(), '');
+	await checkCompactAlignment(page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' }));
 	assert.equal(await multi.locator('.mf-access-td').getAttribute('title'), 'Wired');
 	await page.evaluate(() => { window.data.clients[1].access = 'Other LAN'; });
 	await page.waitForFunction(() => Array.from(document.querySelectorAll('.mf-access-cell'))
