@@ -4,9 +4,9 @@ import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { host_hints } from './client-name.uc';
 import { sample_conntrack_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
-import { discover_wans, lan_gateway, sample_wan_counters } from './wan.uc';
+import { discover_wans, sample_wan_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
-import { station_access } from './links.uc';
+import { scan_clients } from './clients.uc';
 import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
@@ -393,8 +393,6 @@ function write_daily_ram(now_ts) {
 function poll_known_clients(now_ts, wan_info) {
 	let lan = wan_info.by_name['lan'] ?? ubus_call('network.interface.lan', 'status');
 	let lan_dev = lan.l3_device;
-	let lan_hop = lan_gateway(wan_info.primary, lan_dev);
-	let upstream_macs = {};
 	lan_self_ip = lan['ipv4-address']?.[0]?.address ?? null;
 	let next_self = {};
 	for (let a in (lan['ipv4-address'] ?? []))
@@ -409,81 +407,28 @@ function poll_known_clients(now_ts, wan_info) {
 
 	let names = host_hints(ubus_call);
 
-	let wifi_access = {};
+	let wireless = {};
 	let wifi_res = query_wireless(ubus_call, wifi_query_mode, cursor(), false);
 	for (let entry in (wifi_res.list ?? [])) {
 		for (let st in entry.assoc)
-			wifi_access[st.mac] = station_access(st);
+			wireless[lc(st.mac)] = st;
 	}
 
-	let neigh_map = {};
-	for (let line in split(run_command('ip neigh show 2>/dev/null'), '\n')) {
-		let m = match(line, /^([0-9a-fA-F:.]+) dev ([A-Za-z0-9_.:-]+).*lladdr ([0-9a-fA-F:]{17}).* (REACHABLE|STALE|DELAY|PROBE|PERMANENT)/);
-		if (!m || m[2] != lan_dev)
-			continue;
-		let addr = m[1];
-		let mac = lc(m[3]);
-		if (lan_hop && addr == lan_hop)
-			upstream_macs[mac] = true;
-		let state = m[4];
-		let is_v4 = match(addr, /^\d+\.\d+\.\d+\.\d+$/) != null;
-		let is_active = (state == 'REACHABLE' || state == 'DELAY' || state == 'PROBE' || state == 'PERMANENT');
-		let is_router = index(line, ' router ') >= 0;
-		let cur = neigh_map[mac] ?? { ip: null, ipv6: null, ipv6s: [], v4_active: false, v4_stale: false, v6_active: false };
-		if (is_v4) {
-			if (!cur.ip || is_active)
-				cur.ip = addr;
-			if (is_active)
-				cur.v4_active = true;
-			else if (state == 'STALE')
-				cur.v4_stale = true;
-		} else {
-			if (!cur.ipv6 || is_active)
-				cur.ipv6 = addr;
-			if (substr(lc(addr), 0, 5) != 'fe80:')
-				push(cur.ipv6s, addr);
-			if (is_active && !is_router)
-				cur.v6_active = true;
-		}
-		neigh_map[mac] = cur;
-	}
-
-	let seen_now = {};
-	for (let mac in keys(wifi_access)) {
-		let n = neigh_map[mac] ?? {};
-		seen_now[mac] = { ip: n.ip ?? null, ipv6: n.ipv6 ?? null };
-	}
-	for (let mac, n in neigh_map) {
-		if (seen_now[mac] || upstream_macs[mac])
-			continue;
-		let prev_acc = known_clients[mac]?.access ?? '';
-		let was_wifi = index(prev_acc, 'Wi-Fi') >= 0;
-		// Online non-Wi-Fi criteria:
-		// - Active IPv4 (REACHABLE/DELAY/PROBE/PERMANENT)
-		// - Active non-router IPv6 (REACHABLE/DELAY/PROBE)
-		// - Idle wired IPv4 STALE (only if not a previously-known Wi-Fi client)
-		// Pure IPv6 STALE (e.g. lingering fe80:: entries) is never considered online.
-		if (n.v4_active || n.v6_active || (n.v4_stale && !was_wifi)) {
-			seen_now[mac] = { ip: n.ip, ipv6: n.ipv6 };
-		}
-	}
-
+	let roster = scan_clients(lan_dev, wan_info.primary, wireless);
 	let changed = false;
-	for (let mac, info in seen_now) {
+	for (let mac, info in roster.online) {
 		let prev = known_clients[mac] ?? {};
 		let ip = info.ip ?? names[mac]?.ipaddrs?.[0] ?? prev.ip ?? null;
 		let ipv6 = info.ipv6 ?? names[mac]?.ip6addrs?.[0] ?? prev.ipv6 ?? null;
 		let hname = names[mac]?.name ?? prev.name ?? null;
 		// Skip anonymous IPv6-only ghost entries without Wi-Fi association, IPv4, or hostname
-		if (!wifi_access[mac] && !ip && !hname)
+		if (!wireless[mac] && !ip && !hname)
 			continue;
-		let access = wifi_access[mac] ??
-			((prev.access && index(prev.access, 'Wi-Fi') < 0) ? prev.access : 'Wired');
 		known_clients[mac] = {
 			name: hname,
 			ip: ip,
 			ipv6: ipv6,
-			access: access,
+			access: info.access,
 			last_seen: now_ts
 		};
 		changed = true;
@@ -513,7 +458,7 @@ function poll_known_clients(now_ts, wan_info) {
 		if (lease?.ipaddr && lease?.macaddr)
 			add_ip_map(lease.ipaddr, lc(lease.macaddr));
 	}
-	for (let mac, n in neigh_map) {
+	for (let mac, n in roster.neighbors) {
 		add_ip_map(n?.ip, mac);
 		add_ip_map(n?.ipv6, mac);
 		for (let ip6 in (n?.ipv6s ?? []))

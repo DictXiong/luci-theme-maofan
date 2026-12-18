@@ -299,6 +299,17 @@ function wifiMatches(w, filter) {
 	});
 }
 
+function clientAccess(client) {
+	var access = client.access || '';
+	if (access === 'History' || (!access && client.online === false))
+		return { icon: 'clock', label: _('History', 'maofan') };
+	if (access === 'Wired')
+		return { icon: 'wired', label: _('Wired', 'maofan') };
+	if (access.indexOf('Wi-Fi') === 0 || (!access && client.wireless))
+		return { icon: 'wifi', label: access || 'Wi-Fi' };
+	return { icon: 'devices', label: _('Other LAN', 'maofan') };
+}
+
 function stationBand(w) {
 	return w && Array.isArray(w.bands) && w.bands.length > 1
 		? 'MLO · ' + w.bands.map(function(band) { return band.replace(/ GHz$/, ''); }).join(' + ') + ' GHz'
@@ -309,6 +320,7 @@ return baseclass.extend({
 	wirelessLinks: wirelessLinks,
 	wifiMatches: wifiMatches,
 	stationBand: stationBand,
+	clientAccess: clientAccess,
 	offloadStatus: offloadStatus,
 	public4: public4,
 	ipStatus: ipStatus,

@@ -199,9 +199,16 @@ async function run(browser) {
 	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num:visible').allInnerTexts(), ['—']);
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
+	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Wired');
+	await page.evaluate(() => { window.data.clients[1].access = 'Other LAN'; });
+	await page.waitForFunction(() => Array.from(document.querySelectorAll('.mf-access-cell'))
+		.some(el => el.textContent === 'Other LAN'));
+	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Other LAN');
 	await multi.locator('.mf-dev-name').click();
 	await page.waitForSelector('.mf-dr-name:visible', { timeout: 3000 });
 	assert.equal(await page.locator('.mf-dr-name:visible').innerText(), 'Multi');
+	assert.match(await page.locator('.mf-dr-sub-row:visible').innerText(), /Other LAN/);
+	assert.equal(await page.locator('.mf-dr-qval:visible').first().innerText(), 'Other LAN');
 	const detail = await page.locator('.mf-dr-kv:visible').allInnerTexts();
 	assert.ok(detail.some(text => text.includes('Local name')), detail);
 	assert.ok(detail.some(text => text.includes('laptop<test> (DNS PTR)')), detail);

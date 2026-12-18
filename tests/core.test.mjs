@@ -11,6 +11,12 @@ for (const wifi of [undefined, null, {}, { signal: 0, rx_rate: -1, tx_rate: 0 },
 	{ signal: -128, rx_rate: NaN, tx_rate: Infinity }])
 	assert.deepEqual(core.wirelessMetrics(wifi), { signal: null, down: '—', up: '—' });
 
+assert.deepEqual(core.clientAccess({ access: 'Wired' }), { icon: 'wired', label: 'Wired' });
+assert.deepEqual(core.clientAccess({ access: 'Wi-Fi · 5 GHz' }), { icon: 'wifi', label: 'Wi-Fi · 5 GHz' });
+assert.equal(core.clientAccess({ online: false }).icon, 'clock');
+for (const access of ['Other LAN', 'Wired / unknown', undefined])
+	assert.deepEqual(core.clientAccess({ access }), { icon: 'devices', label: 'Other LAN' });
+
 const configured = { enabled: true, mode: 'hw' };
 assert.equal(core.offloadStatus(configured).hint, 'Connection tracking is unavailable');
 assert.equal(core.offloadStatus({ ...configured, hw_flows: false }).text, 'HW configured');

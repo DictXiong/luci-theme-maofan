@@ -2193,7 +2193,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		])
 	]);
 
-	// Section 2: Wireless / Connection Quality Grid (2x2 for Wi-Fi, 2x1 for Wired)
+	// Section 2: Wireless / Connection Quality Grid (2x2 for Wi-Fi, 2x1 otherwise)
 	var qualityTitle = el('div', 'mf-dr-sec-title', _('Link quality', 'maofan'));
 	var qualityGrid = el('div', 'mf-dr-qgrid');
 	var qualitySection = add(el('div', 'mf-dr-section'), [qualityTitle, qualityGrid]);
@@ -2393,30 +2393,27 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		setText(statusBadge, isOffline ? _('● Offline', 'maofan') : (isReachable ? _('● Active', 'maofan') : _('● Idle', 'maofan')));
 
 		var w = c.wireless;
+		var access = core.clientAccess(c);
+		var accessText = access.icon === 'wired' ? _('Wired access', 'maofan') : access.label;
 		if (isOffline) {
 			accessBadge.className = 'mf-badge-sm muted';
-			var lastAcc = (c.access && c.access !== 'History') ? _(c.access, 'maofan').replace(/^Wi-Fi\s*·\s*/i, 'Wi-Fi ') : _('Offline device', 'maofan');
+			var lastAcc = access.icon !== 'clock' ? access.label.replace(/^Wi-Fi\s*·\s*/i, 'Wi-Fi ') : _('Offline device', 'maofan');
 			setText(accessBadge, lastAcc);
 			durationBadge.style.display = '';
 			setText(durationBadge, (_('Last seen:', 'maofan') + ' ') + formatLastSeenText(c.last_seen, item.nowSec));
 		} else if (w) {
 			accessBadge.className = 'mf-badge-sm info';
 			var band = core.stationBand(w);
-			setText(accessBadge, (w.wifi_gen || 'Wi-Fi') + (band ? ' · ' + band : ''));
+			setText(accessBadge, c.custom_access ? accessText : (w.wifi_gen || 'Wi-Fi') + (band ? ' · ' + band : ''));
 			if (w.connected_time != null) {
 				durationBadge.style.display = '';
 				setText(durationBadge, (_('Connected', 'maofan') + ' ') + formatDuration(w.connected_time));
 			} else {
 				durationBadge.style.display = 'none';
 			}
-		} else if (c.custom_access && c.custom_access !== 'wired') {
-			accessBadge.className = 'mf-badge-sm info';
-			var spec = accessOptions.find(function(pair) { return pair[0] === c.custom_access; });
-			setText(accessBadge, spec ? spec[1] : _('Wireless access', 'maofan'));
-			durationBadge.style.display = 'none';
 		} else {
-			accessBadge.className = 'mf-badge-sm muted';
-			setText(accessBadge, _('Wired access', 'maofan'));
+			accessBadge.className = 'mf-badge-sm ' + (access.icon === 'wifi' ? 'info' : 'muted');
+			setText(accessBadge, accessText);
 			durationBadge.style.display = 'none';
 		}
 
@@ -2443,7 +2440,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 			setText(qualityTitle, _('Offline status', 'maofan'));
 			tiles.push(makeQualityTile(_('Last seen', 'maofan'), [
 				el('strong', 'mf-dr-qval', formatLastSeenText(c.last_seen, item.nowSec))
-			], (_('Last access:', 'maofan') + ' ') + (c.access ? _(c.access, 'maofan') : _('History', 'maofan'))));
+			], (_('Last access:', 'maofan') + ' ') + access.label));
 			tiles.push(makeQualityTile(_('DHCP status', 'maofan'), [
 				el('strong', 'mf-dr-qval', c.dhcp_static ? _('Static lease', 'maofan') : (c.dhcp_expires != null ? _('Valid lease', 'maofan') : _('No active lease', 'maofan')))
 			], dhcpSub));
@@ -2476,8 +2473,8 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		} else {
 			setText(qualityTitle, _('Connection state', 'maofan'));
 			tiles.push(makeQualityTile(_('Access', 'maofan'), [
-				helpers.icon('wired', 'mf-ico'),
-				el('strong', 'mf-dr-qval', _('Wired access', 'maofan'))
+				helpers.icon(access.icon, 'mf-ico'),
+				el('strong', 'mf-dr-qval', accessText)
 			], (_('Interface', 'maofan') + ' ') + (c.device || 'br-lan')));
 
 			tiles.push(makeQualityTile(_('Active connections', 'maofan'), [

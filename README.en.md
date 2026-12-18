@@ -11,7 +11,9 @@ Fresh Full installations select MaoFan. Upgrades that keep settings retain the c
 - The dashboard covers uplinks, ports, clients, live connections and traffic. It reuses the wrtmesh topology and peer client view and links to Wireless WAN when those menus are available to the user. **Status → Overview** remains available.
 - **Clients** shows signal strength, negotiated rates, live traffic rates and totals. ↓ means client download (AP TX) and ↑ means client upload (AP RX). The driver reports negotiated rates. A dash (`—`) marks missing readings.
 - Live Wi-Fi rates use the change in station bytes between dashboard updates in both bridge and router modes. When the driver provides timestamps for batched counters, rates use the time between batches. Other devices use the polling interval. An MLO client has one combined rate. Traffic behind a WDS peer counts toward that peer. Local transfers and link overhead are included, so rates can exceed application throughput. The first sample after a reconnect or counter reset starts a new measurement.
-- Wired clients still use connection tracking and traffic accounting. Bridging and hardware offload can bypass these counters, leaving gaps in wired rates and daily totals.
+- Access is local to this AP. Wi-Fi associations take priority. A dynamic bridge entry on a downstream Ethernet port identifies a wired client. Active neighbors seen via the uplink or an uncertain path appear under **Other LAN**. This also applies when a bridged AP cannot locate its gateway port.
+- The collector and dashboard use the same online check. A stale neighbor, a static address mapping or a lingering connection alone cannot keep a device online or advance its last-seen time. A local association or a dynamic downstream Ethernet entry can keep a quiet client online.
+- Clients without a local Wi-Fi association use connection tracking and traffic accounting. Bridging and hardware offload can hide traffic, and multiple APs can observe the same flow. Avoid summing per-AP totals.
 - Uplink details follow the online interface with the lowest route metric. Select another tab to inspect a backup link, then select the preferred one to resume automatic display. This leaves routing unchanged. A bridged AP using LAN for its upstream shows “LAN uplink”.
 - The wireless card counts each client once per network. Select the total for all clients on a network or a link count to filter by band. A multi-link client can appear on several links. Idle auxiliary SSIDs without an assigned network are collapsed by default.
 - The dashboard uses hostapd association data and running channel widths from `iw dev`. For a legacy client on a multi-link AP, a build of `hostapd_cli` with `-l` support can identify the link. Unconfirmed details are omitted. Manual access labels are preserved.
@@ -42,7 +44,7 @@ The theme pulls in `luci-app-maofan`, `maofan-data` and `maofan-stun`. Installin
 
 ## Testing
 
-From the repository root, run the following checks. Python tests need a C compiler and use loopback for STUN. The ucode suites need the corresponding OpenWrt modules.
+From the repository root, run the following checks. Python tests need a C compiler and use loopback for STUN. The ucode suites need the corresponding OpenWrt modules, including `ucode-mod-rtnl` for neighbor and bridge forwarding tables.
 
 ```sh
 python3 -B tests/test_integration.py

@@ -3,9 +3,10 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { client_name, host_hints, local_devices } from './client-name.uc';
-import { discover_wans, strip_vlan, lan_parent, lan_gateway, gateway_latency, stun_endpoint } from './wan.uc';
+import { discover_wans, strip_vlan, lan_parent, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
-import { band_names, station_access, format_custom_access } from './links.uc';
+import { scan_clients, is_physical_wired_dev } from './clients.uc';
+import { band_names, format_custom_access } from './links.uc';
 import { canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
@@ -169,86 +170,8 @@ let cpu_temp = length(cpu_temps)
 
 let names = host_hints(call);
 
-const STATE_RANK = {
-	REACHABLE: 5,
-	DELAY: 4,
-	PROBE: 3,
-	STALE: 2,
-	PERMANENT: 1
-};
-
-function is_ipv4(addr) {
-	return match(addr, /^\d+\.\d+\.\d+\.\d+$/) != null;
-}
-
-function is_link_local6(addr) {
-	return match(lc(addr), /^fe80:/) != null;
-}
-
-// Neighbor cache indicates observed devices, not a reachability guarantee.
-// Track IPv4 / IPv6 neighbor states separately so lingering IPv6 fe80:: STALE entries
-// never keep offline devices falsely marked as online.
 let daily_raw = parse(fs.readfile('/tmp/maofan-daily.json'));
 let known_map = (type(daily_raw?.known_clients) == 'object') ? daily_raw.known_clients : {};
-
-let neigh_clients = {};
-let lan_hop = lan_gateway(primary, lan.l3_device);
-let upstream_macs = {};
-for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
-	let m = match(line, /^([0-9a-fA-F:.]+) dev ([A-Za-z0-9_.:-]+).*lladdr ([0-9a-fA-F:]{17}).* (REACHABLE|STALE|DELAY|PROBE|PERMANENT)/);
-	if (!m || m[2] != lan.l3_device)
-		continue;
-	let addr = m[1];
-	let mac = lc(m[3]);
-	if (lan_hop && addr == lan_hop)
-		upstream_macs[mac] = true;
-	let state = m[4];
-	let rank = STATE_RANK[state] ?? 0;
-	let is_active = (state == 'REACHABLE' || state == 'DELAY' || state == 'PROBE' || state == 'PERMANENT');
-	let is_router = index(line, ' router ') >= 0;
-
-	let entry = neigh_clients[mac];
-	if (!entry) {
-		entry = {
-			mac,
-			ip: null,
-			ipv6: null,
-			device: m[2],
-			state: state,
-			_rank: rank,
-			_v4rank: -1,
-			_v6rank: -1,
-			_v4_active: false,
-			_v4_stale: false,
-			_v6_active: false
-		};
-		neigh_clients[mac] = entry;
-	}
-
-	if (rank > entry._rank) {
-		entry.state = state;
-		entry._rank = rank;
-	}
-
-	if (is_ipv4(addr)) {
-		if (rank > entry._v4rank || entry.ip == null) {
-			entry.ip = addr;
-			entry._v4rank = rank;
-		}
-		if (is_active)
-			entry._v4_active = true;
-		else if (state == 'STALE')
-			entry._v4_stale = true;
-	} else {
-		let v6rank = (is_link_local6(addr) ? 0 : 10) + rank;
-		if (v6rank > entry._v6rank || entry.ipv6 == null) {
-			entry.ipv6 = addr;
-			entry._v6rank = v6rank;
-		}
-		if (is_active && !is_router)
-			entry._v6_active = true;
-	}
-}
 
 let custom_devices = local_devices(cfg);
 
@@ -546,37 +469,9 @@ if (ct_file) {
 if (features?.offload)
 	features.offload.hw_flows = ct_file ? has_hw_offload_flows : null;
 
-// Build verified online clients list:
-// 1) All currently associated Wi-Fi stations (iwinfo assoclist) are guaranteed online
-// 2) Active IPv4 neighbors (REACHABLE/DELAY/PROBE/PERMANENT) or active non-router IPv6
-// 3) Idle IPv4 STALE neighbors only if not previously known as Wi-Fi (or actively passing traffic)
-// Pure IPv6 STALE entries (lingering fe80::) are excluded so disconnected devices move to offline immediately.
-let online_map = {};
-for (let mac in keys(wireless)) {
-	let n = neigh_clients[mac];
-	online_map[mac] = n ?? {
-		mac,
-		ip: null,
-		ipv6: null,
-		device: lan?.l3_device ?? 'br-lan',
-		state: 'REACHABLE'
-	};
-	if (online_map[mac].state == 'STALE')
-		online_map[mac].state = 'REACHABLE';
-}
-for (let mac, n in neigh_clients) {
-	if (online_map[mac] || upstream_macs[mac])
-		continue;
-	let known_acc = known_map[mac]?.access ?? '';
-	let was_wifi = index(known_acc, 'Wi-Fi') >= 0;
-	let active_conns = (n.ip ? (conn_by_ip[n.ip] ?? 0) : 0);
-	if (n._v4_active || n._v6_active || (n._v4_stale && (!was_wifi || active_conns > 0))) {
-		online_map[mac] = n;
-	}
-}
-
+let roster = scan_clients(lan.l3_device, primary, wireless);
 let client_list = [];
-for (let mac, client in online_map) {
+for (let mac, client in roster.online) {
 	let cust = custom_devices[mac];
 	let w = wireless[mac] ?? null;
 	let lease = dhcp_leases_map[mac];
@@ -610,16 +505,16 @@ for (let mac, client in online_map) {
 	}
 
 	push(client_list, {
-		mac: client.mac,
+		mac,
 		...identity,
 		custom_access: cust?.access ?? null,
 		icon: cust?.icon ?? null,
 		ip, ipv6,
-		device: client.device,
+		device: lan.l3_device ?? 'br-lan',
 		state: client.state,
 		online: true,
 		last_seen: now,
-		access: format_custom_access(cust?.access) ?? (w ? station_access(w) : 'Wired / unknown'),
+		access: format_custom_access(cust?.access) ?? client.access,
 		signal: w?.signal ?? null,
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
@@ -709,26 +604,6 @@ function read_switch_links(swname) {
 		}
 	}
 	return links;
-}
-
-function is_physical_wired_dev(name, switch_cpu_devs) {
-	if (type(name) != 'string' || !length(name) || switch_cpu_devs[name])
-		return false;
-	if (index(name, '.') >= 0 || index(name, ':') >= 0 || !match(name, /^[A-Za-z0-9_-]{1,32}$/))
-		return false;
-	if (match(lc(name), /^(lo|br-|veth|docker|tun|tap|wg|tailscale|utun|sit|gre|ip6tnl|pppoe|ifb|dummy|mihomo|clash|sing)/))
-		return false;
-	if (match(lc(name), /^(wlan|phy[0-9]|ra[0-9]|rai[0-9]|rax[0-9]|apcli|wds|wl[0-9]|ath[0-9]|wifi|mesh)/))
-		return false;
-	let base = '/sys/class/net/' + name;
-	if (!fs.access(base + '/carrier'))
-		return false;
-	if (fs.access(base + '/wireless') || fs.access(base + '/phy80211'))
-		return false;
-	let ntype = num(base + '/type');
-	if (ntype != null && ntype != 1)
-		return false;
-	return true;
 }
 
 function collect_ports(wans, lan_status, uplink_role) {
@@ -1067,10 +942,6 @@ for (let p in (fs.glob('/sys/class/net/*/address') ?? [])) {
 }
 let lan_self_ip = lan['ipv4-address']?.[0]?.address ?? null;
 
-let online_macs = {};
-for (let c in client_list)
-	online_macs[c.mac] = true;
-
 let offline_candidates = {};
 for (let mac in keys(known_map))
 	offline_candidates[lc(mac)] = true;
@@ -1094,7 +965,7 @@ for (let mac, series in daily_by_mac) {
 
 let offline_list = [];
 for (let mac in keys(offline_candidates)) {
-	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || online_macs[mac] || self_macs[mac])
+	if (!match(mac, /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/) || roster.online[mac] || self_macs[mac])
 		continue;
 	let known = known_map[mac] ?? {};
 	let cust = custom_devices[mac];
@@ -1103,7 +974,7 @@ for (let mac in keys(offline_candidates)) {
 	let hint = names[mac] ?? null;
 	let identity = client_name(mac, { custom: cust, hint, lease, fixed, known });
 	let ip = known.ip ?? lease?.ipaddr ?? fixed?.ip ?? hint?.ipaddrs?.[0] ?? null;
-	if ((lan_self_ip && ip == lan_self_ip) || upstream_macs[mac] || (lan_hop && ip == lan_hop))
+	if ((lan_self_ip && ip == lan_self_ip) || roster.upstream[mac] || (roster.gateway && ip == roster.gateway))
 		continue;
 	let has_traffic = ((totals[mac]?.rx ?? 0) + (totals[mac]?.tx ?? 0)) > 0 ||
 		((today_totals[mac]?.rx ?? 0) + (today_totals[mac]?.tx ?? 0)) > 0;

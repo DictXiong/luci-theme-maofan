@@ -1099,6 +1099,10 @@ msgid "Original hostname"
 msgstr "原始主机名"
 
 msgctxt "maofan"
+msgid "Other LAN"
+msgstr "其他内网设备"
+
+msgctxt "maofan"
 msgid "Other protocols"
 msgstr "其他协议"
 
@@ -1643,16 +1647,8 @@ msgid "Wired"
 msgstr "有线"
 
 msgctxt "maofan"
-msgid "Wired / unknown"
-msgstr "有线／待识别"
-
-msgctxt "maofan"
 msgid "Wired access"
 msgstr "有线接入"
-
-msgctxt "maofan"
-msgid "Wireless access"
-msgstr "Wi-Fi 接入"
 
 msgctxt "maofan"
 msgid "Wireless quality"

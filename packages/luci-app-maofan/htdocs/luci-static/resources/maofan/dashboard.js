@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-8';
+var VERSION = '1.3.0-9';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -2161,19 +2161,16 @@ function mount(root, api) {
 			entry.totalTd.dataset.label = ui.totalColTh.textContent;
 			setText(entry.ipSmall, d.client.ip || d.client.mac);
 
-			var rawAccess = d.client.access || d.client.device || '';
-			var isWifi = rawAccess.indexOf('Wi-Fi') !== -1;
-			var isHist = rawAccess === 'History';
-			var accessKind = isWifi ? 'wifi' : (isHist ? 'clock' : 'wired');
-			if (entry.accessType !== accessKind) {
-				entry.accessType = accessKind;
-				entry.accessIcoWrap.replaceChildren(icon(accessKind, 'mf-acc-svg'));
+			var access = core.clientAccess(d.client);
+			if (entry.accessType !== access.icon) {
+				entry.accessType = access.icon;
+				entry.accessIcoWrap.replaceChildren(icon(access.icon, 'mf-acc-svg'));
 			}
-			var accessLabel = isWifi ? (rawAccess.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi') : (isHist ? _('History', 'maofan') : _('Wired', 'maofan'));
-			if (isWifi && d.client.wireless && !d.client.custom_access && d.client.wireless.bands && d.client.wireless.bands.length > 1)
+			var accessLabel = access.label.replace(/^Wi-Fi\s*·?\s*/i, '') || 'Wi-Fi';
+			if (access.icon === 'wifi' && d.client.wireless && !d.client.custom_access && d.client.wireless.bands && d.client.wireless.bands.length > 1)
 				accessLabel = 'MLO';
 			setText(entry.accessText, accessLabel);
-			entry.accessText.parentNode.title = rawAccess || accessLabel;
+			entry.accessText.parentNode.title = access.label;
 
 			entry.signalTd.hidden = entry.linkTd.hidden = entry.liveTd.hidden = isOfflineTab;
 			entry.liveTd.title = d.stationRate
