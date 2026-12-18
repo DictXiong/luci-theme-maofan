@@ -5,7 +5,7 @@ import { cursor } from 'uci';
 import { nlbw_totals } from './client-traffic.uc';
 import { client_name, local_devices } from './client-name.uc';
 import { count_connections } from './connection-counts.uc';
-import { discover_wans, strip_vlan, lan_parent, gateway_latency, stun_endpoint } from './wan.uc';
+import { discover_wans, strip_vlan, lan_parent, gateway_latency, gateway_latency_miss, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { scan_clients, is_physical_wired_dev } from './clients.uc';
 import { band_names, format_custom_access } from './links.uc';
@@ -1004,8 +1004,10 @@ let accounting_source = billing ? 'nlbwmon' : (has_ct ? 'conntrack' :
 	(cache_valid && cache.station_counters ? 'station' : 'none'));
 
 let wans_out = [];
+let probe_gateway = cfg.get('maofan', 'main', 'probe_gateway') == '1';
 for (let w in wan_info.wans) {
 	let wlat = gateway_latency(cache_valid ? cache : null, w, iface);
+	let miss = gateway_latency_miss(cache_valid ? cache : null, w, probe_gateway);
 	let wrate = cache_valid ? (cache.wan_rates?.[w.name] ?? null) : null;
 	let wnat = match_wan_nat(raw_nat, w);
 	push(wans_out, {
@@ -1022,6 +1024,7 @@ for (let w in wan_info.wans) {
 		ip: w.ip,
 		gateway: w.gateway,
 		gateway_latency_ms: wlat,
+		gateway_latency_miss: miss,
 		dns: w.dns,
 		ipv6: w.ipv6,
 		ipv6_addr: w.ipv6_addr,

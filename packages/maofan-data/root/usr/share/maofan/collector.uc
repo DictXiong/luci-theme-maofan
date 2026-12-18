@@ -590,7 +590,7 @@ function write_history(now, mono, primary_name) {
 	}
 	let exported_lat = {};
 	for (let name, st in wan_latencies)
-		exported_lat[name] = { ms: st.ms, ip: st.ip };
+		exported_lat[name] = { ms: st.ms, ip: st.ip, miss: st.miss };
 	let payload = {
 		version: 2,
 		updated: now,

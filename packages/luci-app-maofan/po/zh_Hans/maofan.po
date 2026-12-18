@@ -1917,3 +1917,11 @@ msgstr "主机提示"
 msgctxt "maofan"
 msgid "MAC vendor"
 msgstr "MAC 厂商"
+
+msgctxt "maofan"
+msgid "No reply"
+msgstr "无响应"
+
+msgctxt "maofan"
+msgid "Gateway did not respond to ICMP probes"
+msgstr "网关未响应 ICMP 探测"

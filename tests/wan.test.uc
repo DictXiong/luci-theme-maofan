@@ -2,6 +2,7 @@
 import {
 	stun_endpoint,
 	gateway_latency,
+	gateway_latency_miss,
 	parse_wan_config,
 	strip_vlan,
 	lan_parent,
@@ -50,6 +51,13 @@ assert_eq(gateway_latency(test_cache, test_wan, 'wan'), 5, 'legacy primary sampl
 assert_eq(gateway_latency(test_cache, test_wan, 'wan2'), null, 'do not reuse another interface');
 test_cache.wan_latencies.wan = { ip: '192.0.2.1', ms: 0 };
 assert_eq(gateway_latency(test_cache, test_wan, 'wan'), 0, 'sub-millisecond response');
+test_wan.up = true;
+assert_eq(gateway_latency_miss(test_cache, test_wan, false), null, 'probe disabled');
+assert_eq(gateway_latency_miss(null, test_wan, true), 0, 'probe awaiting first sample');
+test_cache.wan_latencies.wan = { ip: test_wan.gateway, ms: null, miss: 3 };
+assert_eq(gateway_latency_miss(test_cache, test_wan, true), 3, 'three unanswered probes');
+test_cache.wan_latencies.wan = { ip: test_wan.gateway, ms: 2, miss: 0 };
+assert_eq(gateway_latency_miss(test_cache, test_wan, true), 0, 'gateway replied again');
 test_wan.gateway = '192.0.2.2';
 assert_eq(gateway_latency(test_cache, test_wan, 'wan'), null, 'old gateway sample');
 

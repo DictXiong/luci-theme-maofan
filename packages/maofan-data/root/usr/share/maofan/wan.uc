@@ -719,6 +719,14 @@ function gateway_latency(cache, wan, primary) {
 		? (cache.gateway_latency_ms ?? null) : null;
 }
 
+function gateway_latency_miss(cache, wan, enabled) {
+	if (!enabled || !wan.up || !wan.gateway || !match(wan.gateway, /^\d+\.\d+\.\d+\.\d+$/))
+		return null;
+
+	let sample = cache?.wan_latencies?.[wan.name];
+	return sample?.ip == wan.gateway ? (sample.miss ?? 0) : 0;
+}
+
 // The dialog and the helper must agree on the exact destination.
 function stun_endpoint(cfg) {
 	let host = trim(cfg.get('maofan', 'main', 'stun_host') ?? '');
@@ -733,6 +741,7 @@ export {
 	normalize_list,
 	stun_endpoint,
 	gateway_latency,
+	gateway_latency_miss,
 	parse_wan_config,
 	strip_vlan,
 	lan_parent,

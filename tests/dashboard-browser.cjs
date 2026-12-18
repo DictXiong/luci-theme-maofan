@@ -126,7 +126,7 @@ async function run(browser) {
 	});
 	await page.goto('http://dashboard.invalid/');
 	const data = {
-		time: 10000, uptime: 700, board: { model: 'Test AP' }, wan: { role: 'lan', up: true },
+		time: 10000, uptime: 700, board: { model: 'Test AP' }, wan: { role: 'lan', up: true, gateway: '192.0.2.254' },
 		ports: [{ name: 'wan', role: 'lan', label: 'WAN', speed: 10000, up: true }],
 		radios: [network, ...['ap1', 'ap2'].map(device => ({
 			device, ssid: 'Extra ' + device, auxiliary: true, clients: 0, links: [links[2]]
@@ -246,6 +246,18 @@ async function run(browser) {
 	await clear.click();
 	await page.locator('.mf-wifi-extra summary').press('Enter');
 	assert.equal(await rows.count(), 3);
+	const gatewayLatency = page.locator('.mf-gw-lat-pill:visible');
+	assert.equal(await gatewayLatency.count(), 0);
+	for (const [miss, latency, text] of [[0, null, 'Testing'], [3, null, 'No reply'], [0, 5, '5 ms']]) {
+		await page.evaluate(([miss, latency]) => Object.assign(window.data.wan, {
+			gateway_latency_miss: miss, gateway_latency_ms: latency
+		}), [miss, latency]);
+		await page.waitForFunction(text => {
+			const badge = document.querySelector('.mf-gw-lat-pill');
+			return badge?.textContent === text && getComputedStyle(badge.parentNode).display !== 'none';
+		}, text);
+		assert.equal(await gatewayLatency.innerText(), text);
+	}
 	const reads = await page.evaluate(() => window.reads);
 	await page.evaluate(() => {
 		window.data.clients[0].wireless.ssid = '';

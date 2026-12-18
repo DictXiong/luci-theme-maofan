@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-12';
+var VERSION = '1.3.0-13';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -2647,7 +2647,8 @@ function mount(root, api) {
 		setText(ui.pubIpEl, activeNat && activeNat.public_ip);
 		setText(ui.gwEl, activeWan && activeWan.gateway);
 		var lat = activeWan && activeWan.gateway_latency_ms;
-		ui.gwLatPill.parentNode.hidden = lat == null;
+		var miss = activeWan && activeWan.gateway_latency_miss;
+		ui.gwLatPill.parentNode.style.display = !wanUp || (lat == null && miss == null) ? 'none' : '';
 		if (lat != null && Number.isFinite(lat)) {
 			var latText = lat < 1 ? '<1 ms' : (Math.round(lat) + ' ms');
 			var latCls = lat <= 15 ? 'ok' : (lat <= 50 ? 'warn' : 'danger');
@@ -2656,8 +2657,11 @@ function mount(root, api) {
 			ui.gwLatPill.title = _('ICMP round trip to gateway %s', 'maofan').format(activeWan.gateway);
 		} else {
 			ui.gwLatPill.className = 'mf-badge-sm muted mf-gw-lat-pill';
-			setText(ui.gwLatPill, wanUp ? _('Testing', 'maofan') : '—');
-			ui.gwLatPill.title = _('Awaiting gateway latency measurement', 'maofan');
+			var noReply = miss >= 3;
+			setText(ui.gwLatPill, noReply ? _('No reply', 'maofan') : _('Testing', 'maofan'));
+			ui.gwLatPill.title = noReply
+				? _('Gateway did not respond to ICMP probes', 'maofan')
+				: _('Awaiting gateway latency measurement', 'maofan');
 		}
 		var dnsList = ((activeWan && activeWan.dns) || []).slice(0, 2);
 		var dnsKey = dnsList.join(',');
