@@ -4,12 +4,14 @@ import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { nlbw_totals } from './client-traffic.uc';
 import { client_name, local_devices } from './client-name.uc';
+import { count_connections } from './connection-counts.uc';
 import { discover_wans, strip_vlan, lan_parent, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { scan_clients, is_physical_wired_dev } from './clients.uc';
 import { band_names, format_custom_access } from './links.uc';
 import { format_display_ip } from './iputil.uc';
 
+const CONNECTION_COUNTS_PATH = '/tmp/maofan-connection-counts.json';
 const HISTORY_PATH = '/tmp/maofan-history.json';
 const bus = connect();
 const cfg = cursor();
@@ -436,32 +438,15 @@ let features = collect_features();
 
 let roster = scan_clients(cfg, call, wan_info, wireless);
 let lan = roster.lan, names = roster.hints, dhcp_leases_map = roster.leases;
-let connection_counts = {};
-let has_hw_offload_flows = false;
-let ct_file = fs.open('/proc/net/nf_conntrack', 'r');
-if (ct_file) {
-	// Index both IPv6 spellings once per client, outside the flow loop.
-	let owners = roster.by_ip;
-	for (let ip in keys(owners))
-		if (index(ip, ':') >= 0)
-			owners[format_display_ip(ip)] = owners[ip];
-	let line;
-	while ((line = ct_file.read('line')) != null && length(line)) {
-		if (!has_hw_offload_flows && index(line, '[HW_OFFLOAD]') >= 0)
-			has_hw_offload_flows = true;
-		let m = match(line, /\bsrc=([0-9a-fA-F:.]+)\s+dst=([0-9a-fA-F:.]+)/);
-		if (!m)
-			continue;
-		let src = owners[m[1]], dst = owners[m[2]];
-		if (src)
-			connection_counts[src] = (connection_counts[src] ?? 0) + 1;
-		if (dst && dst != src)
-			connection_counts[dst] = (connection_counts[dst] ?? 0) + 1;
-	}
-	ct_file.close();
-}
+// Index both IPv6 spellings once per client, outside the flow loop.
+let owners = roster.by_ip;
+for (let ip in keys(owners))
+	if (index(ip, ':') >= 0)
+		owners[format_display_ip(ip)] = owners[ip];
+let connection_sample = count_connections(owners, now, '/proc/net/nf_conntrack', CONNECTION_COUNTS_PATH);
+let connection_counts = connection_sample.counts;
 if (features?.offload)
-	features.offload.hw_flows = ct_file ? has_hw_offload_flows : null;
+	features.offload.hw_flows = connection_sample.hw_flows;
 
 let client_list = [];
 for (let mac, client in roster.online) {

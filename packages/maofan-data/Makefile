@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=maofan-data
 PKG_VERSION:=1.3.0
-PKG_RELEASE:=9
+PKG_RELEASE:=10
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 include $(INCLUDE_DIR)/package.mk
@@ -43,7 +43,7 @@ define Package/maofan-data/prerm
 [ -n "$$IPKG_INSTROOT" ] && exit 0
 /etc/init.d/maofan-collector stop >/dev/null 2>&1 || true
 /etc/init.d/maofan-collector disable >/dev/null 2>&1 || true
-rm -f /tmp/maofan-history.json /tmp/maofan-history.json.new
+rm -f /tmp/maofan-history.json /tmp/maofan-history.json.new /tmp/maofan-connection-counts.json
 exit 0
 endef
 
