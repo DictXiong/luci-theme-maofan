@@ -1,5 +1,5 @@
 'use strict';
-import { expand_ipv6, canon_ip, compress_ipv6, format_display_ip } from '../packages/maofan-data/root/usr/share/maofan/iputil.uc';
+import { cached_canon, canon_ip, format_display_ip } from '../packages/maofan-data/root/usr/share/maofan/iputil.uc';
 import { parse_cli_devices, parse_cli_info, parse_cli_assoclist } from '../packages/maofan-data/root/usr/share/maofan/wifi.uc';
 
 let passed = 0;
@@ -26,8 +26,13 @@ assert_eq(
 assert_eq(canon_ip('::1'), '0000:0000:0000:0000:0000:0000:0000:0001', 'loopback ::1');
 assert_eq(canon_ip('FE80::1%br-lan'), 'fe80:0000:0000:0000:0000:0000:0000:0001', 'strip zone + lowercase');
 assert_eq(canon_ip('::ffff:192.168.1.1'), '0000:0000:0000:0000:0000:ffff:c0a8:0101', 'ipv4-mapped ipv6');
-assert_eq(compress_ipv6('2408:8215:0001:0000:0000:0000:0000:0001'), '2408:8215:1::1', 'compress ipv6');
-assert_eq(compress_ipv6('0000:0000:0000:0000:0000:0000:0000:0001'), '::1', 'compress ::1');
+assert_eq(format_display_ip('2408:8215:0001:0000:0000:0000:0000:0001'), '2408:8215:1::1', 'compress ipv6');
+assert_eq(format_display_ip('0000:0000:0000:0000:0000:0000:0000:0001'), '::1', 'compress ::1');
+assert_eq(format_display_ip('::ffff:192.168.1.1'), '::ffff:c0a8:101', 'mapped IPv6 filter text');
+assert_eq(format_display_ip('1:0:0:5:0:0:1:2/64'), '1::5:0:0:1:2', 'leftmost equal zero run and prefix');
+assert_eq(format_display_ip('1::2::3'), '1::2::3', 'preserve malformed input');
+let flow_ip = cached_canon();
+assert_eq(flow_ip('2001:db8::1'), flow_ip('2001:0DB8:0000:0000:0000:0000:0000:0001'), 'match kernel and LuCI IPv6');
 assert_eq(format_display_ip('192.168.1.50'), '192.168.1.50', 'display ipv4');
 assert_eq(format_display_ip('2408:8215:0001:0000:0000:0000:0000:000a'), '2408:8215:1::a', 'display compressed ipv6');
 

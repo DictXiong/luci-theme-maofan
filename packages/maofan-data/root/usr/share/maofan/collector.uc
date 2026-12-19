@@ -2,13 +2,12 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { host_hints } from './client-name.uc';
 import { station_sample, account_clients, nlbw_totals } from './client-traffic.uc';
 import { sample_conntrack_flow, attribute_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
-import { discover_wans, sample_wan_counters } from './wan.uc';
+import { collect_router_ips, discover_wans, sample_wan_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { scan_clients } from './clients.uc';
-import { canon_ip } from './iputil.uc';
+import { cached_canon, canon_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
 const HISTORY_TMP = '/tmp/maofan-history.json.new';
@@ -368,17 +367,6 @@ function write_daily_ram(now_ts) {
 }
 
 function poll_known_clients(now_ts, wan_info) {
-	let lan = wan_info.by_name['lan'] ?? ubus_call('network.interface.lan', 'status');
-	let lan_dev = lan.l3_device;
-	let next_self = {};
-	for (let a in (lan['ipv4-address'] ?? []))
-		if (a?.address) next_self[canon_ip(a.address)] = true;
-	for (let a in (lan['ipv6-address'] ?? []))
-		if (a?.address) next_self[canon_ip(a.address)] = true;
-	for (let p in (lan['ipv6-prefix-assignment'] ?? []))
-		if (p?.['local-address']?.address) next_self[canon_ip(p['local-address'].address)] = true;
-	lan_self_ips = next_self;
-
 	let wireless = {}, stations = {};
 	let wifi_res = query_wireless(ubus_call, wifi_query_mode, cursor(), false);
 	for (let entry in (wifi_res.list ?? [])) {
@@ -390,18 +378,19 @@ function poll_known_clients(now_ts, wan_info) {
 				stations[mac] = sample;
 		}
 	}
-	if (!lan_dev) {
-		lan_ip_to_mac = {};
-		return stations;
-	}
+	let roster = scan_clients(cfg, ubus_call, wan_info, wireless);
+	lan_ip_to_mac = roster.by_ip;
+	// Exclude flows terminating on the LAN gateway. The WAN address may be
+	// the original destination of a port forward to a local client.
+	lan_self_ips = {};
+	for (let ip in collect_router_ips([roster.lan]))
+		lan_self_ips[canon_ip(ip)] = true;
 
-	let names = host_hints(ubus_call);
-	let roster = scan_clients(lan_dev, wan_info.primary, wireless);
 	for (let mac, info in roster.online) {
 		let prev = known_clients[mac] ?? {};
-		let ip = info.ip ?? names[mac]?.ipaddrs?.[0] ?? prev.ip ?? null;
-		let ipv6 = info.ipv6 ?? names[mac]?.ip6addrs?.[0] ?? prev.ipv6 ?? null;
-		let hname = names[mac]?.name ?? prev.name ?? null;
+		let ip = info.ip ?? prev.ip ?? null;
+		let ipv6 = info.ipv6 ?? prev.ipv6 ?? null;
+		let hname = roster.hints[mac]?.name ?? prev.name ?? null;
 		// Skip anonymous IPv6-only ghost entries without Wi-Fi association, IPv4, or hostname
 		if (!wireless[mac] && !ip && !hname)
 			continue;
@@ -414,38 +403,6 @@ function poll_known_clients(now_ts, wan_info) {
 		};
 		daily_dirty = true;
 	}
-
-	// Refresh canonical IP -> MAC lookup table for built-in conntrack accounting fallback
-	let next_ip_map = {};
-	function add_ip_map(addr, mac) {
-		if (!addr || !mac)
-			return;
-		let k = canon_ip(addr);
-		if (!length(k) || lan_self_ips[k] || substr(k, 0, 5) == 'fe80:')
-			return;
-		next_ip_map[k] = mac;
-	}
-	for (let mac, item in known_clients) {
-		add_ip_map(item?.ip, mac);
-		add_ip_map(item?.ipv6, mac);
-	}
-	for (let mac, v in names) {
-		for (let ip in (v?.ipaddrs ?? []))
-			add_ip_map(ip, mac);
-		for (let ip6 in (v?.ip6addrs ?? []))
-			add_ip_map(ip6, mac);
-	}
-	for (let lease in (ubus_call('luci-rpc', 'getDHCPLeases').dhcp_leases ?? [])) {
-		if (lease?.ipaddr && lease?.macaddr)
-			add_ip_map(lease.ipaddr, lc(lease.macaddr));
-	}
-	for (let mac, n in roster.neighbors) {
-		add_ip_map(n?.ip, mac);
-		add_ip_map(n?.ipv6, mac);
-		for (let ip6 in (n?.ipv6s ?? []))
-			add_ip_map(ip6, mac);
-	}
-	lan_ip_to_mac = next_ip_map;
 
 	return stations;
 }
@@ -480,19 +437,7 @@ function poll_conntrack_accounting(mono, now) {
 	let is_warmup = ct_live_prev_mono == null;
 	let has_any_bytes = false;
 	let step_deltas = {};
-	let ct_canon_cache = {};
-	let ct_canon = (ip) => {
-		if (!ip)
-			return '';
-		if (index(ip, ':') < 0)
-			return ip;
-		let v = ct_canon_cache[ip];
-		if (v == null) {
-			v = canon_ip(ip);
-			ct_canon_cache[ip] = v;
-		}
-		return v;
-	};
+	let ct_canon = cached_canon();
 	let line;
 	while ((line = ct_file.read('line')) != null && length(line)) {
 		let tline = trim(line);

@@ -3,12 +3,12 @@ import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
 import { nlbw_totals } from './client-traffic.uc';
-import { client_name, host_hints, local_devices } from './client-name.uc';
+import { client_name, local_devices } from './client-name.uc';
 import { discover_wans, strip_vlan, lan_parent, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { scan_clients, is_physical_wired_dev } from './clients.uc';
 import { band_names, format_custom_access } from './links.uc';
-import { canon_ip } from './iputil.uc';
+import { format_display_ip } from './iputil.uc';
 
 const HISTORY_PATH = '/tmp/maofan-history.json';
 const bus = connect();
@@ -76,7 +76,6 @@ let wan_info = discover_wans(cfg, call);
 let primary = wan_info.primary;
 let iface = primary?.name ?? 'wan';
 let dev = primary?.device ?? null;
-let lan = wan_info.by_name['lan'] ?? call('network.interface.lan', 'status');
 
 let counters = null;
 let wan_counters = {};
@@ -169,19 +168,10 @@ let cpu_temp = length(cpu_temps)
 	? max(...cpu_temps)
 	: (length(other_temps) ? max(...other_temps) : (length(acpi_temps) ? max(...acpi_temps) : null));
 
-let names = host_hints(call);
-
 let daily_raw = parse(fs.readfile('/tmp/maofan-daily.json'));
 let known_map = (type(daily_raw?.known_clients) == 'object') ? daily_raw.known_clients : {};
 
 let custom_devices = local_devices(cfg);
-
-// Load DHCP leases & static host bindings
-let dhcp_leases_map = {};
-for (let lease in (call('luci-rpc', 'getDHCPLeases').dhcp_leases ?? [])) {
-	if (lease?.macaddr && lease.expires !== 0)
-		dhcp_leases_map[lc(lease.macaddr)] = lease;
-}
 
 let static_hosts = {};
 cfg.foreach('dhcp', 'host', (s) => {
@@ -444,13 +434,17 @@ function collect_features() {
 }
 let features = collect_features();
 
-// Fast per-IP active connection counter (avoid per-line IPv6 canonicalization on low-spec routers)
-// + HW_OFFLOAD detection. /proc/net/nf_conntrack already emits lowercase expanded IPv6; we keep
-// raw IP strings as keys here and check both raw and canonical keys for each known LAN client.
-let conn_by_ip = {};
+let roster = scan_clients(cfg, call, wan_info, wireless);
+let lan = roster.lan, names = roster.hints, dhcp_leases_map = roster.leases;
+let connection_counts = {};
 let has_hw_offload_flows = false;
 let ct_file = fs.open('/proc/net/nf_conntrack', 'r');
 if (ct_file) {
+	// Index both IPv6 spellings once per client, outside the flow loop.
+	let owners = roster.by_ip;
+	for (let ip in keys(owners))
+		if (index(ip, ':') >= 0)
+			owners[format_display_ip(ip)] = owners[ip];
 	let line;
 	while ((line = ct_file.read('line')) != null && length(line)) {
 		if (!has_hw_offload_flows && index(line, '[HW_OFFLOAD]') >= 0)
@@ -458,19 +452,17 @@ if (ct_file) {
 		let m = match(line, /\bsrc=([0-9a-fA-F:.]+)\s+dst=([0-9a-fA-F:.]+)/);
 		if (!m)
 			continue;
-		let k1 = m[1];
-		let k2 = m[2];
-		if (length(k1))
-			conn_by_ip[k1] = (conn_by_ip[k1] ?? 0) + 1;
-		if (length(k2) && k2 != k1)
-			conn_by_ip[k2] = (conn_by_ip[k2] ?? 0) + 1;
+		let src = owners[m[1]], dst = owners[m[2]];
+		if (src)
+			connection_counts[src] = (connection_counts[src] ?? 0) + 1;
+		if (dst && dst != src)
+			connection_counts[dst] = (connection_counts[dst] ?? 0) + 1;
 	}
 	ct_file.close();
 }
 if (features?.offload)
 	features.offload.hw_flows = ct_file ? has_hw_offload_flows : null;
 
-let roster = scan_clients(lan.l3_device, primary, wireless);
 let client_list = [];
 for (let mac, client in roster.online) {
 	let cust = custom_devices[mac];
@@ -479,32 +471,8 @@ for (let mac, client in roster.online) {
 	let hint = names[mac];
 	let fixed = static_hosts[mac];
 	let identity = client_name(mac, { custom: cust, hint, lease, fixed });
-	let ipv6 = client.ipv6 ?? hint?.ip6addrs?.[0] ?? null;
-	let ip = client.ip ?? hint?.ipaddrs?.[0] ?? lease?.ipaddr ?? fixed?.ip ?? ipv6;
-	let ccount = 0;
-	let seen_cip = {};
-	let cand_ips = [];
-	if (ip) push(cand_ips, ip);
-	if (client.ipv6) push(cand_ips, client.ipv6);
-	for (let hi in (hint?.ipaddrs ?? [])) push(cand_ips, hi);
-	for (let hi6 in (hint?.ip6addrs ?? [])) push(cand_ips, hi6);
-	for (let ci in cand_ips) {
-		if (!length(ci))
-			continue;
-		let keys = [ci];
-		if (index(ci, ':') >= 0) {
-			let ck = canon_ip(ci);
-			if (length(ck) && ck != ci)
-				push(keys, ck);
-		}
-		for (let ck in keys) {
-			if (!seen_cip[ck]) {
-				seen_cip[ck] = true;
-				ccount += (conn_by_ip[ck] ?? 0);
-			}
-		}
-	}
-
+	let ipv6 = client.ipv6 ?? null;
+	let ip = client.ip ?? lease?.ipaddr ?? fixed?.ip ?? ipv6;
 	push(client_list, {
 		mac,
 		...identity,
@@ -520,7 +488,7 @@ for (let mac, client in roster.online) {
 		wireless: w,
 		dhcp_expires: lease?.expires ?? null,
 		dhcp_static: !!fixed,
-		conns: ccount
+		conns: connection_counts[mac] ?? 0
 	});
 }
 

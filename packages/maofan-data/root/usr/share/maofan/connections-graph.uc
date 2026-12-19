@@ -1,5 +1,5 @@
 'use strict';
-import { compress_ipv6 } from './iputil.uc';
+import { format_display_ip } from './iputil.uc';
 
 const ACTIVE_RATE_TIER = 8192;
 
@@ -170,7 +170,7 @@ function target_group_key(remote_canon, remote_disp, remote_port, group_by) {
 			if (length(groups) >= 3) {
 				let g3 = slice(groups, 0, 3);
 				let canon_net = join(':', g3) + '::/48';
-				let comp = compress_ipv6(join(':', g3) + ':0000:0000:0000:0000:0000');
+				let comp = format_display_ip(join(':', g3) + ':0000:0000:0000:0000:0000');
 				let disp = comp + '/48';
 				let fq = join(':', map(g3, g => sprintf('%x', hex(g)))) + ':';
 				return {

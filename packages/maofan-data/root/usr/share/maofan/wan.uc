@@ -730,6 +730,7 @@ function stun_endpoint(cfg) {
 }
 
 export {
+	normalize_list,
 	stun_endpoint,
 	gateway_latency,
 	parse_wan_config,

@@ -2,9 +2,9 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { client_name, host_hints, local_devices } from './client-name.uc';
-import { collect_router_ips } from './wan.uc';
-import { canon_ip, format_display_ip } from './iputil.uc';
+import { client_name, local_devices } from './client-name.uc';
+import { client_addresses, neighbor_tables } from './clients.uc';
+import { cached_canon, canon_ip, format_display_ip } from './iputil.uc';
 import {
 	WELL_KNOWN_IPS,
 	parse_rate_state_tsv,
@@ -22,28 +22,6 @@ function call(obj, method, args) {
 	} catch (e) {
 		return {};
 	}
-}
-
-function command(cmd) {
-	let p = fs.popen(cmd, 'r');
-	if (p == null)
-		return '';
-	let out = '';
-	while (true) {
-		let chunk = p.read(65536);
-		if (chunk == null) {
-			if (fs.error() == 'Interrupted system call')
-				continue;
-			break;
-		}
-		if (!length(chunk))
-			break;
-		out += chunk;
-		if (length(out) > 2097152)
-			break;
-	}
-	p.close();
-	return out;
 }
 
 function num(path) {
@@ -79,197 +57,32 @@ if (limit > 500)
 
 let custom_by_mac = local_devices(cfg);
 
-let canon_cache = {};
+let fast_canon = cached_canon();
 let disp_cache = {};
-function fast_canon(raw) {
-	if (index(raw, ':') < 0)
-		return raw;
-	if (length(raw) == 39 && index(raw, '::') < 0 && index(raw, '%') < 0 && index(raw, '/') < 0)
-		return lc(raw);
-	let c = canon_cache[raw];
-	if (!c) {
-		c = canon_ip(raw);
-		canon_cache[raw] = c;
-	}
-	return c;
-}
 function fast_disp(raw) {
 	if (index(raw, ':') < 0)
 		return raw;
-	let d = disp_cache[raw];
-	if (!d) {
-		d = format_display_ip(raw);
-		disp_cache[raw] = d;
-	}
-	return d;
+	return disp_cache[raw] ??= format_display_ip(raw);
 }
 
-// Build LAN IPv4 subnet helper & canonical IP -> device metadata map (#40)
-let dump = call('network.interface', 'dump', {});
-let dump_list = type(dump.interface) == 'array' ? dump.interface : [];
-let lan = null;
-for (let item in dump_list) {
-	if (item?.interface == 'lan') {
-		lan = item;
-		break;
-	}
-}
-if (!lan)
-	lan = call('network.interface.lan', 'status');
+let dump = call('network.interface', 'dump');
+let interfaces = type(dump.interface) == 'array' ? dump.interface : [];
+let { lan, router_ips, by_ip, hints, leases } = client_addresses(cfg, call, interfaces, neighbor_tables());
 
-function ipv4_to_int(s) {
-	if (type(s) != 'string')
-		return null;
-	let m = match(s, /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-	if (!m)
-		return null;
-	let a = +m[1], b = +m[2], c = +m[3], d = +m[4];
-	if (a > 255 || b > 255 || c > 255 || d > 255)
-		return null;
-	return ((a << 24) | (b << 16) | (c << 8) | d);
-}
-
-let lan_zone_nets = { lan: true };
-cfg.foreach('firewall', 'zone', (z) => {
-	let zn = lc(trim('' + (z?.name ?? '')));
-	if (zn == 'lan' || match(zn, /^(lan|guest|iot)/)) {
-		let nets = type(z.network) == 'array' ? z.network : split(trim('' + (z.network ?? '')), /\s+/);
-		for (let n in nets)
-			if (length(n)) lan_zone_nets[n] = true;
+// Share one identity across all addresses in the list and graph.
+let clients = {}, ip_map = {};
+for (let ip, mac in by_ip) {
+	if (!clients[mac]) {
+		let custom = custom_by_mac[mac];
+		let identity = client_name(mac, { custom, hint: hints[mac], lease: leases[mac] });
+		clients[mac] = { mac, name: identity.name, icon: custom?.icon ?? null };
 	}
-});
-
-let lan_devs = {};
-let lan_subnets = [];
-let router_macs = {};
-for (let item in dump_list) {
-	let iname = item?.interface;
-	let ldev = item?.l3_device ?? item?.device;
-	if (!lan_zone_nets[iname] && !(type(ldev) == 'string' && substr(ldev, 0, 3) == 'br-'))
-		continue;
-	if (type(ldev) == 'string' && match(ldev, /^[A-Za-z0-9_.:-]+$/)) {
-		lan_devs[ldev] = true;
-		let lmac = lc(trim(fs.readfile('/sys/class/net/' + ldev + '/address') ?? ''));
-		if (length(lmac) == 17)
-			router_macs[lmac] = true;
-	}
-	for (let a in (item?.['ipv4-address'] ?? [])) {
-		let base = ipv4_to_int(a?.address);
-		let plen = type(a?.mask) == 'int' ? a.mask : 24;
-		if (base != null && plen >= 0 && plen <= 32) {
-			let mask = plen == 0 ? 0 : ((-1) << (32 - plen));
-			push(lan_subnets, { net: base & mask, mask: mask });
-		}
-	}
-}
-if (!length(keys(lan_devs))) {
-	let fallback_dev = lan?.l3_device ?? lan?.device ?? 'br-lan';
-	if (type(fallback_dev) == 'string' && match(fallback_dev, /^[A-Za-z0-9_.:-]+$/)) {
-		lan_devs[fallback_dev] = true;
-		let lmac = lc(trim(fs.readfile('/sys/class/net/' + fallback_dev + '/address') ?? ''));
-		if (length(lmac) == 17)
-			router_macs[lmac] = true;
-	}
-}
-function is_in_lan_subnet(ip) {
-	let v = ipv4_to_int(ip);
-	if (v == null)
-		return false;
-	for (let s in lan_subnets) {
-		if ((v & s.mask) == s.net)
-			return true;
-	}
-	return false;
-}
-
-let raw_router_ips = collect_router_ips(dump_list);
-let router_ips = {};
-for (let rip in keys(raw_router_ips))
-	router_ips[fast_canon(rip)] = true;
-for (let a in (lan?.['ipv4-address'] ?? []))
-	if (a?.address) router_ips[fast_canon(a.address)] = true;
-for (let a in (lan?.['ipv6-address'] ?? []))
-	if (a?.address) router_ips[fast_canon(a.address)] = true;
-for (let p in (lan?.['ipv6-prefix-assignment'] ?? []))
-	if (p?.['local-address']?.address) router_ips[fast_canon(p['local-address'].address)] = true;
-router_ips[fast_canon('127.0.0.1')] = true;
-router_ips[fast_canon('::1')] = true;
-
-let ip_map = {};
-let verified = {};
-let hints = host_hints(call);
-
-function client(mac, lease) {
-	let custom = custom_by_mac[mac];
-	let identity = client_name(mac, { custom, hint: hints[mac], lease });
-	return { mac, name: identity.name, icon: custom?.icon ?? null, is_client: true };
-}
-
-// 1) DHCP leases are guaranteed LAN clients
-let leases = call('luci-rpc', 'getDHCPLeases');
-for (let lease in (leases?.dhcp_leases ?? [])) {
-	if (!lease?.ipaddr || !lease?.macaddr || lease.expires === 0)
-		continue;
-	let lmac = lc(lease.macaddr);
-	if (router_macs[lmac])
-		continue;
-	verified[lmac] = client(lmac, lease);
-	let k = fast_canon(lease.ipaddr);
-	if (length(k) && !router_ips[k])
-		ip_map[k] = { ...verified[lmac], ip: lease.ipaddr };
-}
-
-// 2) Active LAN neighbor table entries are verified LAN clients
-for (let line in split(command('ip neigh show 2>/dev/null'), '\n')) {
-	if (!length(line))
-		continue;
-	let cols = split(trim(line), ' ');
-	if (length(cols) < 5)
-		continue;
-	let ip = cols[0];
-	let dev_idx = -1, mac_idx = -1;
-	for (let ci = 1; ci < length(cols) - 1; ci++) {
-		if (cols[ci] == 'dev' && dev_idx < 0) dev_idx = ci + 1;
-		else if (cols[ci] == 'lladdr' && mac_idx < 0) { mac_idx = ci + 1; break; }
-	}
-	if (dev_idx < 0 || mac_idx < 0 || !lan_devs[cols[dev_idx]])
-		continue;
-	let raw_mac = cols[mac_idx];
-	if (length(raw_mac) != 17)
-		continue;
-	let lmac = lc(raw_mac);
-	if (router_macs[lmac])
-		continue;
-	verified[lmac] ??= client(lmac);
-	let k = fast_canon(ip);
-	if (length(k) && !router_ips[k] && !ip_map[k])
-		ip_map[k] = { ...verified[lmac], ip: fast_disp(ip) };
-}
-
-// 3) Enrich from luci-rpc host hints (only mark as client when MAC is verified on LAN or IP is in LAN subnet)
-for (let lmac, v in hints) {
-	if (router_macs[lmac])
-		continue;
-	let device = verified[lmac] ?? client(lmac);
-	for (let ip in (v?.ipaddrs ?? [])) {
-		let k = fast_canon(ip);
-		if (length(k) && !router_ips[k] && !ip_map[k] && (verified[lmac] || is_in_lan_subnet(ip)))
-			ip_map[k] = { ...device, ip: fast_disp(ip) };
-	}
-	for (let ip6 in (v?.ip6addrs ?? [])) {
-		let k = fast_canon(ip6);
-		if (!length(k) || router_ips[k])
-			continue;
-		if (!ip_map[k] && verified[lmac]) {
-			let disp6 = (length(ip6) != 39 && index(ip6, '%') < 0) ? lc(ip6) : fast_disp(ip6);
-			ip_map[k] = { ...device, ip: disp6 };
-		}
-	}
+	ip_map[ip] = clients[mac];
 }
 
 let filter_ip_canon = length(filter_ip) && filter_ip != '__router__' ? fast_canon(filter_ip) : '';
 let filter_mac = length(filter_ip_canon)
-	? (ip_map[filter_ip_canon]?.mac ?? (match(filter_ip, /^[0-9a-fA-F:]{17}$/) ? lc(filter_ip) : null))
+	? (by_ip[filter_ip_canon] ?? (match(filter_ip, /^[0-9a-fA-F:]{17}$/) ? lc(filter_ip) : null))
 	: null;
 
 let hosts_map = {};
@@ -524,12 +337,12 @@ if (ct_file != null) {
 			tx_bytes = b2 ?? 0;
 		}
 
-		let dev_ip = is_router ? (lan?.['ipv4-address']?.[0]?.address ?? fast_disp(owner_raw)) : (dev?.ip ?? fast_disp(owner_raw));
+		let dev_ip = (is_router && lan['ipv4-address']?.[0]?.address) || fast_disp(owner_raw);
 		let dev_key = is_router ? '__router__' : (dev ? dev.mac : dev_ip);
 		let dev_name = is_router ? 'This router' : (dev ? dev.name : dev_ip);
 		let dev_icon = is_router ? 'router' : (dev ? dev.icon : null);
 		let dev_mac = dev ? dev.mac : null;
-		let is_client = !is_router && !!(dev && dev.is_client);
+		let is_client = !!dev;
 		let is_remote = !is_router && !is_client;
 
 		let fkey = null;
