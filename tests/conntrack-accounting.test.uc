@@ -1,6 +1,6 @@
 'use strict';
 
-import { sample_conntrack_flow, prune_conntrack_flows } from '../packages/maofan-data/root/usr/share/maofan/conntrack-accounting.uc';
+import { sample_conntrack_flow, attribute_flow, prune_conntrack_flows } from '../packages/maofan-data/root/usr/share/maofan/conntrack-accounting.uc';
 
 function expect_delta(delta, rx, tx, label) {
 	assert(delta[0] == rx && delta[1] == tx, label);
@@ -40,4 +40,17 @@ assert(length(keys(baselines)) == 4097 && baselines.active != null,
 expect_delta(sample_conntrack_flow(baselines, 'missing-4099', prior_rx, prior_tx, 212),
 	0, 0, 'a reappearance after cache eviction establishes a new baseline');
 
+let traffic = {};
+let ct = {};
+attribute_flow(traffic, 'a', null, sample_conntrack_flow(ct, 'lan', 500, 200, 0, false));
+attribute_flow(traffic, 'a', 'b', sample_conntrack_flow(ct, 'lan', 800, 600, 3, true));
+expect_delta(traffic.a, 400, 300, 'source receives replies and sends original bytes');
+expect_delta(traffic.b, 300, 400, 'newly discovered LAN peer gets only its own delta');
+attribute_flow(traffic, null, 'b', [10, 20]);
+expect_delta(traffic.b, 310, 420, 'inbound traffic when only destination is known');
+attribute_flow(traffic, 'a', 'a', [30, 40]);
+expect_delta(traffic.a, 440, 330, 'a MAC shared by both addresses is counted once');
+expect_delta(sample_conntrack_flow(ct, 'new', 500, 42, 6, true), 500, 42, 'new short connection');
+expect_delta(sample_conntrack_flow(ct, 'new', 12, 50, 9, true), 12, 8, 'per-direction read and reset');
+expect_delta(sample_conntrack_flow(ct, 'huge', 2147483649, 42, 12, true), 0, 42, 'implausible first counter');
 print('conntrack accounting tests passed\n');

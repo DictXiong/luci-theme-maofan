@@ -134,6 +134,7 @@ async function run(browser) {
 		clients: [station('Legacy', 1, [0]), { ...station('Multi', 2, [1, 2]),
 			hostname: 'laptop<test>', hostname_source: 'dns', custom_name: 'Multi', name_source: 'custom' }],
 		accounting: {
+			available: true, source: 'station',
 			today: { '02:00:00:00:00:02': { rx: 512 * 2 ** 20, tx: 0 } },
 			totals: {
 				'02:00:00:00:00:02': { rx: 2 ** 30, tx: 32 * 2 ** 20 },
@@ -193,7 +194,7 @@ async function run(browser) {
 	await page.waitForFunction(() => window.reads >= 2);
 	assert.deepEqual(await live.allInnerTexts(), ['80.0 Mbps', '20.0 Mbps']);
 	assert.match(await multi.locator('.mf-live-td').getAttribute('title'), /local transfers.*Retransmissions/);
-	assert.match(await page.locator('main').innerText(), /Wi-Fi rates can use station counters/);
+	assert.match(await page.locator('main').innerText(), /Wi-Fi rates and totals can use station counters/);
 	assert.equal(await multi.locator('.mf-signal').innerText(), '-51 dBm');
 	assert.deepEqual(await multi.locator('.mf-link-td .mf-rate-num').allInnerTexts(), ['5764.8 Mbps', '4323.5 Mbps']);
 	assert.deepEqual(await page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' })

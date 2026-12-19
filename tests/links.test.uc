@@ -95,4 +95,7 @@ let busy = query_wireless(auxiliary, 'auto', detached, true).list[0];
 check(detailed == 1 && busy.assoc[0].bands[0] == '6 GHz', 'active auxiliary BSS has real station data');
 check(busy.assoc[0].rx_bytes == 9876543210 && busy.assoc[0].tx_bytes == 549755813888 &&
 	busy.assoc[0].sample_ms > 0, 'unsigned hostapd counters and monotonic sample time');
+let sampled = query_wireless(auxiliary, 'auto', detached, false).list[0].assoc[0];
+check(sampled.rx_bytes == busy.assoc[0].rx_bytes && sampled.tx_bytes == busy.assoc[0].tx_bytes &&
+	detailed == 1, 'collector gets the same station counters without polling extra radio info');
 print('link, station and radio tests passed\n');

@@ -4,7 +4,7 @@
 # It has not been reviewed line by line by a human.
 #
 # Read-only check on a running OpenWrt instance with MaoFan active.
-# Sample across a full 30-second client refresh even without conntrack.
+# Watch history for at least 30 seconds, even without conntrack.
 set -eu
 
 fail() {

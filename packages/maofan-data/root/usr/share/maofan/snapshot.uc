@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { nlbw_totals } from './client-traffic.uc';
 import { client_name, host_hints, local_devices } from './client-name.uc';
 import { discover_wans, strip_vlan, lan_parent, gateway_latency, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
@@ -524,21 +525,8 @@ for (let mac, client in roster.online) {
 }
 
 let usage = parse(command('/usr/libexec/maofan-run accounting 2>/dev/null'));
-let totals = {};
-if (type(usage?.columns) == 'array') {
-	let cols = {};
-	for (let i, k in usage.columns)
-		cols[k] = +i;
-	for (let row in usage.data ?? []) {
-		let mac = lc(row[cols.mac] ?? '');
-		if (!mac || mac == '00:00:00:00:00:00')
-			continue;
-		if (!totals[mac])
-			totals[mac] = { rx: 0, tx: 0 };
-		totals[mac].rx += +row[cols.rx_bytes] || 0;
-		totals[mac].tx += +row[cols.tx_bytes] || 0;
-	}
-}
+let billing = nlbw_totals(usage);
+let totals = billing ?? {};
 
 function read_str(path) {
 	let v = fs.readfile(path);
@@ -865,7 +853,7 @@ cfg.foreach('nlbwmon', 'nlbwmon', (s) => {
 		nlbw_period = 'Today';
 });
 
-// Read 7-day daily ledger from RAM (fallback to flash)
+// Read the seven-day ledger from RAM.
 function date_key(ts) {
 	let lt = localtime(ts);
 	return sprintf('%04d-%02d-%02d', lt.year, lt.mon, lt.mday);
@@ -877,13 +865,6 @@ for (let i = 6; i >= 0; i--)
 let daily_days = (type(daily_raw?.days) == 'object') ? daily_raw.days : {};
 let today_key = daily_dates[6];
 let today_totals = {};
-if (type(daily_days[today_key]) == 'object') {
-	for (let mac, pair in daily_days[today_key]) {
-		if (type(pair) == 'array' && length(pair) >= 2)
-			today_totals[mac] = { rx: +pair[0] || 0, tx: +pair[1] || 0 };
-	}
-}
-
 let daily_by_mac = {};
 for (let i = 0; i < length(daily_dates); i++) {
 	let dk = daily_dates[i];
@@ -895,27 +876,29 @@ for (let i = 0; i < length(daily_dates); i++) {
 			continue;
 		if (!daily_by_mac[mac])
 			daily_by_mac[mac] = [[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]];
-		daily_by_mac[mac][i] = [+pair[0] || 0, +pair[1] || 0];
+		let rx = +pair[0] || 0, tx = +pair[1] || 0;
+		daily_by_mac[mac][i] = [rx, tx];
+		if (dk == today_key)
+			today_totals[mac] = { rx, tx };
+		if (!billing) {
+			let total = totals[mac] ??= { rx: 0, tx: 0 };
+			total.rx += rx;
+			total.tx += tx;
+		}
 	}
 }
 
-// Whole-home traffic stats: 24h hourly (today) + 7-day daily totals
+// Client totals include LAN transfers at both endpoints. Only uplink
+// counters can supply the home traffic chart.
 let wan_days_raw = (type(daily_raw?.wan_days) == 'object') ? daily_raw.wan_days : {};
 let home_daily = [];
 for (let i = 0; i < length(daily_dates); i++) {
 	let dk = daily_dates[i];
 	let wd = wan_days_raw[dk];
 	let rx = 0, tx = 0;
-	if (type(wd) == 'array' && length(wd) >= 2 && ((+wd[0] || 0) + (+wd[1] || 0)) > 0) {
+	if (type(wd) == 'array' && length(wd) >= 2) {
 		rx = +wd[0] || 0;
 		tx = +wd[1] || 0;
-	} else if (type(daily_days[dk]) == 'object') {
-		for (let mac, pair in daily_days[dk]) {
-			if (type(pair) == 'array' && length(pair) >= 2) {
-				rx += (+pair[0] || 0);
-				tx += (+pair[1] || 0);
-			}
-		}
 	}
 	push(home_daily, [rx, tx]);
 }
@@ -1060,25 +1043,12 @@ if (cache_valid && type(cache.devices) == 'object') {
 	}
 }
 
-let accounting_available = usage != null;
-let accounting_source = accounting_available ? 'nlbwmon' : 'none';
-if (!accounting_available && (
-	(cache_valid && cache.accounting_source == 'conntrack') ||
-	(fs.access('/proc/net/nf_conntrack') && trim(fs.readfile('/proc/sys/net/netfilter/nf_conntrack_acct') ?? '') == '1')
-)) {
-	accounting_available = true;
-	accounting_source = 'conntrack';
-	nlbw_period = 'Last 7 days';
-	for (let mac, series in daily_by_mac) {
-		let rx7 = 0, tx7 = 0;
-		for (let pt in series) {
-			rx7 += (+pt[0] || 0);
-			tx7 += (+pt[1] || 0);
-		}
-		if (rx7 > 0 || tx7 > 0)
-			totals[mac] = { rx: rx7, tx: tx7 };
-	}
-}
+// A native nlbwmon billing period is separate from the rolling daily
+// ledger. Station totals remain usable even without kernel accounting.
+let has_ct = (cache_valid && cache.accounting_source == 'conntrack') ||
+	(fs.access('/proc/net/nf_conntrack') && trim(fs.readfile('/proc/sys/net/netfilter/nf_conntrack_acct') ?? '') == '1');
+let accounting_source = billing ? 'nlbwmon' : (has_ct ? 'conntrack' :
+	(cache_valid && cache.station_counters ? 'station' : 'none'));
 
 let wans_out = [];
 for (let w in wan_info.wans) {
@@ -1196,9 +1166,9 @@ let response = {
 		current_hour: current_hour
 	},
 	accounting: {
-		available: accounting_available,
+		available: accounting_source != 'none',
 		source: accounting_source,
-		period: nlbw_period,
+		period: billing ? nlbw_period : 'Last 7 days',
 		interval: cache_valid ? (cache.device_interval ?? 30) : 30,
 		updated: cache_valid ? cache.device_updated : null,
 		totals,

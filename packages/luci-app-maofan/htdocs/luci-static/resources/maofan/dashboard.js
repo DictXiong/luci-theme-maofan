@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-11';
+var VERSION = '1.3.0-12';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -1782,7 +1782,7 @@ function mount(root, api) {
 		};
 		var nlbwNoticeEl = add(el('div', 'mf-notice warn'), [
 			icon('alert', 'mf-notice-svg'),
-			el('span', '', _('Device totals and wired rates need nlbwmon or connection tracking counters. Wi-Fi rates can use station counters.', 'maofan'))
+			el('span', '', _('Wired rates and totals need connection tracking counters or nlbwmon. Wi-Fi rates and totals can use station counters.', 'maofan'))
 		]);
 		nlbwNoticeEl.style.display = 'none';
 
@@ -2135,7 +2135,7 @@ function mount(root, api) {
 		};
 	}
 
-	function updateDevicesTable(list, isOfflineTab, nowSec, accountingAvailable) {
+	function updateDevicesTable(list, isOfflineTab, nowSec) {
 		latestDeviceList = list;
 		var tbody = ui.tableBody;
 		var limit = showAllDevices ? list.length : DEFAULT_VISIBLE_DEVICES;
@@ -2210,9 +2210,8 @@ function mount(root, api) {
 			}
 
 			var showT = trafficPeriodMode === 'today' ? d.todayT : d.t;
-			var hasTraffic = showT && (accountingAvailable || (showT.rx + showT.tx) > 0);
-			setText(entry.totalDown, hasTraffic ? core.bytes(showT.rx) : '—');
-			setText(entry.totalUp, hasTraffic ? core.bytes(showT.tx) : '—');
+			setText(entry.totalDown, showT ? core.bytes(showT.rx) : '—');
+			setText(entry.totalUp, showT ? core.bytes(showT.tx) : '—');
 
 			desiredNodes.push(entry.tr);
 		});
@@ -2724,6 +2723,7 @@ function mount(root, api) {
 
 		// Clients (Online & Offline)
 		var acc = s.accounting || {};
+		var wiredAccounting = acc.available && acc.source !== 'station';
 		var periodLabel = acc.period ? _(acc.period, 'maofan') : _('This month', 'maofan');
 		setText(ui.periodBtnMonth, periodLabel);
 		ui.periodBtnMonth.classList.toggle('is-active', trafficPeriodMode === 'period');
@@ -2738,12 +2738,11 @@ function mount(root, api) {
 
 		function wrapClientItem(client, isOff) {
 			var t = totals[client.mac];
-			var todayT = todayTotals[client.mac] || { rx: 0, tx: 0 };
 			var r = isOff ? {} : (s._stationRates[client.mac] || deviceRates[client.mac] || {});
 			return {
 				client: client,
 				t: t,
-				todayT: todayT,
+				todayT: todayTotals[client.mac] || (wiredAccounting ? { rx: 0, tx: 0 } : null),
 				nowSec: s.time,
 				periodLabel: periodLabel,
 				dailyDates: dailyDates,
@@ -2756,9 +2755,8 @@ function mount(root, api) {
 		}
 
 		function itemTrafficBytes(item) {
-			return trafficPeriodMode === 'today'
-				? (item.todayT.rx + item.todayT.tx)
-				: (item.t ? (item.t.rx + item.t.tx) : 0);
+			var total = trafficPeriodMode === 'today' ? item.todayT : item.t;
+			return total ? total.rx + total.tx : 0;
 		}
 		function compareClientName(a, b) {
 			var na = String((a.client && a.client.name) || '').toLowerCase();
@@ -2817,11 +2815,10 @@ function mount(root, api) {
 		} else {
 			ui.wifiFilterBar.style.display = 'none';
 		}
-		var acctAvail = !!(s.accounting && s.accounting.available);
-		updateDevicesTable(activeList, isOfflineTab, s.time, acctAvail);
+		updateDevicesTable(activeList, isOfflineTab, s.time);
 		setText(ui.emptyClientsEl, isOfflineTab ? _('No offline clients', 'maofan') : (wifiFilter ? _('No online clients on this wireless network', 'maofan') : _('No online clients', 'maofan')));
 		ui.emptyClientsEl.style.display = activeList.length ? 'none' : '';
-		ui.nlbwNoticeEl.style.display = (s.accounting && s.accounting.available) ? 'none' : '';
+		ui.nlbwNoticeEl.style.display = wiredAccounting ? 'none' : '';
 		var offFeat = (s.features && s.features.offload) || {};
 		var hasBypassAccel = offFeat.mode === 'hw' || offFeat.mode === 'sfe' || !!offFeat.hw_flows;
 		if (hasBypassAccel && !ui.isOffloadDismissed()) {
