@@ -267,7 +267,7 @@ function has_no_device_error(st) {
 	return false;
 }
 
-function is_aux_wan_member(st, active_uplinks) {
+function is_aux_wan_member(st, active_uplinks, carriers) {
 	if (!st || !st.interface)
 		return false;
 	let name = lc(st.interface);
@@ -281,6 +281,16 @@ function is_aux_wan_member(st, active_uplinks) {
 	if (length(active_uplinks) > 0 && !st.up && (st.available === false || has_no_device_error(st))) {
 		for (let u in active_uplinks) {
 			if (u.interface != st.interface && (u.up || u.available !== false))
+				return true;
+		}
+	}
+
+	// Hide an unplugged physical WAN port (NO-CARRIER, e.g. CPE wan without Ethernet cable
+	// while cellular wwan is online) so auto mode doesn't show "WAN partially online" (#60).
+	if (length(active_uplinks) > 0 && !st.up && carriers &&
+		(carriers[st.device] === false || carriers[strip_vlan(st.device)] === false)) {
+		for (let u in active_uplinks) {
+			if (u.interface != st.interface && u.up)
 				return true;
 		}
 	}
@@ -453,7 +463,7 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 
 	let auto_names = [];
 	for (let n in non_v6_names) {
-		if (!is_aux_wan_member(by_name[n], active_uplinks))
+		if (!is_aux_wan_member(by_name[n], active_uplinks, opts?.carriers))
 			push(auto_names, n);
 	}
 	if (!length(auto_names) && length(non_v6_names))
@@ -607,7 +617,17 @@ function discover_wans(cfg, ubus_call_fn) {
 	let dump = ubus_call_fn('network.interface', 'dump', {}) ?? {};
 	let dump_list = type(dump.interface) == 'array' ? dump.interface : [];
 
-	let res = resolve_wans(cfg_wan, dump_list, fw_zones);
+	// Only a definite NO-CARRIER may hide an unplugged standby port.
+	let carriers = {};
+	for (let st in dump_list) {
+		let dev = st?.device;
+		if (st?.up || !valid_counter_device(dev) || carriers[dev] != null)
+			continue;
+		let carrier = read_sys_num('/sys/class/net/' + dev + '/carrier');
+		if (carrier != null)
+			carriers[dev] = carrier == 1;
+	}
+	let res = resolve_wans(cfg_wan, dump_list, fw_zones, { carriers });
 	let need_sys_gw = (res.role == 'lan' && !res.primary?.gateway);
 	let missing_v6_devs = [];
 	for (let w in res.wans) {
@@ -617,7 +637,7 @@ function discover_wans(cfg, ubus_call_fn) {
 	if (!need_sys_gw && !length(missing_v6_devs))
 		return res;
 
-	let opts = { kernel_v6: {} };
+	let opts = { kernel_v6: {}, carriers };
 	if (need_sys_gw) {
 		let route_out = run_cmd('ip -4 route show default 2>/dev/null');
 		let rm = match(route_out, /default via (\d+\.\d+\.\d+\.\d+)/);
@@ -657,6 +677,102 @@ function collect_router_ips(dump_list) {
 	return ips;
 }
 
+function read_sys_num(path) {
+	let raw = fs.readfile(path);
+	if (raw == null)
+		return null;
+	let s = trim(raw);
+	if (!length(s))
+		return null;
+	let v = +s;
+	return v == v ? v : null;
+}
+
+function valid_counter_device(dev) {
+	return type(dev) == 'string' && !!match(dev, /^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,14}$/);
+}
+
+// An L2 counter can stand in for PPPoE only when it belongs to this
+// uplink alone. A shared trunk can still have an exclusive WAN VLAN.
+function exclusive_wan_counter(dev, w, dump_list, bridge_members, children) {
+	let parent = dev == w.phys_device;
+	let l2 = w.status?.device;
+	for (let st in dump_list) {
+		if (!st || st.interface == w.name || st.interface == 'loopback')
+			continue;
+		// IPv6 on this WAN is the same uplink. A different VLAN is not.
+		if (st.proto == 'dhcpv6' && (st.l3_device == w.device || st.device == l2))
+			continue;
+		for (let other in [st.device, st.l3_device]) {
+			if (other == dev || (parent && strip_vlan(other) == dev))
+				return false;
+		}
+	}
+	for (let member in bridge_members) {
+		if (member == dev || (parent && strip_vlan(member) == dev))
+			return false;
+	}
+	for (let child in children) {
+		if (child != l2 && child != w.device)
+			return false;
+	}
+	return true;
+}
+
+// Pure helper (PR #100): given the currently selected counter pair and a sibling exclusive
+// candidate for the SAME WAN, return whichever accumulated more traffic. A counter tree bypassed
+// by hardware/software flow offload only ever under-counts, so the larger total is trustworthy.
+function pick_wan_counter(sel, alt) {
+	if (alt == null || alt.rx == null || alt.tx == null)
+		return sel;
+	if (sel == null || sel.rx == null || sel.tx == null)
+		return alt;
+	return (alt.rx + alt.tx) > (sel.rx + sel.tx) ? alt : sel;
+}
+
+// Snapshots expose one raw pair. The collector tracks all exclusive
+// candidates separately and reconciles deltas per logical WAN below.
+function read_wan_device_counters(wan_info) {
+	let list = [], by_wan = {}, seen = {};
+	let bridge_members = null;
+	for (let w in wan_info.wans) {
+		if (!w.up || !valid_counter_device(w.device))
+			continue;
+		let devs = [w.device];
+		if (w.proto == 'pppoe' || match(w.device, /^pppoe-/)) {
+			if (bridge_members == null)
+				bridge_members = map(fs.glob('/sys/class/net/*/brif/*') ?? [], p => split(p, '/')[6]);
+			for (let dev in [w.status?.device, w.phys_device]) {
+				if (!valid_counter_device(dev) || dev in devs)
+					continue;
+				let children = map(fs.glob('/sys/class/net/' + dev + '.*') ?? [], p => split(p, '/')[4]);
+				if (exclusive_wan_counter(dev, w, wan_info.dump_list, bridge_members, children))
+					push(devs, dev);
+			}
+		}
+
+		let candidates = [], best = null;
+		for (let dev in devs) {
+			let dir = '/sys/class/net/' + dev + '/statistics/';
+			let rx = read_sys_num(dir + 'rx_bytes'), tx = read_sys_num(dir + 'tx_bytes');
+			if (rx == null || tx == null)
+				continue;
+			let pair = { dev, rx, tx };
+			push(candidates, pair);
+			best = pick_wan_counter(best, pair);
+		}
+		if (!best)
+			continue;
+		by_wan[w.name] = best;
+		if (!seen[w.device]) {
+			seen[w.device] = true;
+			push(list, { wan: w.name, dev: w.device, rx: best.rx, tx: best.tx,
+				source: best.dev, candidates });
+		}
+	}
+	return { list, by_wan };
+}
+
 function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 	let max_dt = interval * 5 > 30 ? interval * 5 : 30;
 	let next_prev = {};
@@ -667,32 +783,116 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 	let total_drx = 0;
 	let total_dtx = 0;
 	let seen_dev = {};
+	let seen_wan = {};
 
 	for (let item in (cur_devs ?? [])) {
-		let dev = item?.dev;
-		let rx = item?.rx;
-		let tx = item?.tx;
-		if (!dev || seen_dev[dev] || rx == null || tx == null || mono == null)
+		if (type(item) != 'object' || mono == null)
 			continue;
-		seen_dev[dev] = true;
-		next_prev[dev] = { rx: rx, tx: tx, mono: mono };
+		let cands = (type(item.candidates) == 'array' && length(item.candidates) > 0) ? item.candidates : null;
+		if (!cands || (length(cands) == 1 && cands[0].dev == item.dev)) {
+			let dev = item.dev;
+			let rx = item.rx;
+			let tx = item.tx;
+			if (!dev || seen_dev[dev] || rx == null || tx == null)
+				continue;
+			seen_dev[dev] = true;
+			next_prev[dev] = { rx: rx, tx: tx, mono: mono };
 
-		let prev = prev_map?.[dev];
-		if (!prev)
+			let prev = prev_map?.[dev];
+			if (!prev)
+				continue;
+			let dt = mono - prev.mono;
+			if (dt > 0 && dt <= max_dt && rx >= prev.rx && tx >= prev.tx) {
+				let drx = rx - prev.rx;
+				let dtx = tx - prev.tx;
+				let rx_rate = int(drx / dt + 0.5);
+				let tx_rate = int(dtx / dt + 0.5);
+				per_dev[dev] = { rx: rx_rate, tx: tx_rate, drx: drx, dtx: dtx };
+				total_rx_rate += rx_rate;
+				total_tx_rate += tx_rate;
+				total_drx += drx;
+				total_dtx += dtx;
+				has_sample = true;
+			}
 			continue;
-		let dt = mono - prev.mono;
-		if (dt > 0 && dt <= max_dt && rx >= prev.rx && tx >= prev.tx) {
-			let drx = rx - prev.rx;
-			let dtx = tx - prev.tx;
-			let rx_rate = int(drx / dt + 0.5);
-			let tx_rate = int(dtx / dt + 0.5);
-			per_dev[dev] = { rx: rx_rate, tx: tx_rate, drx: drx, dtx: dtx };
+		}
+
+		// Multi-candidate logical WAN (e.g. pppoe-wan + exclusive VLAN/physical sibling):
+		// Maintain an independent baseline for every exclusive candidate and reconcile via a
+		// per-WAN cumulative high-watermark so reconnects, offloads, and alternating leads
+		// do not cause double-counting from asynchronous jitter.
+		let wkey = item.wan ?? item.dev;
+		if (!wkey || seen_wan[wkey])
+			continue;
+		seen_wan[wkey] = true;
+
+		let wm_key = '__wan__:' + wkey;
+		let prev_wm = prev_map?.[wm_key];
+		let valid_cands = [];
+		let any_reset = false;
+		for (let c in cands) {
+			if (type(c) != 'object' || !c.dev || c.rx == null || c.tx == null || seen_dev[c.dev])
+				continue;
+			seen_dev[c.dev] = true;
+			next_prev[c.dev] = { rx: c.rx, tx: c.tx, mono: mono };
+			let prev_c = prev_map?.[c.dev];
+			if (prev_c && (c.rx < prev_c.rx || c.tx < prev_c.tx))
+				any_reset = true;
+			push(valid_cands, { dev: c.dev, rx: c.rx, tx: c.tx, prev: prev_c });
+		}
+		if (!length(valid_cands))
+			continue;
+
+		let expired = !prev_wm || any_reset || (mono - (prev_wm.last_act ?? mono)) > 120;
+		let cums = {};
+		let booked = expired ? [0, 0] : [prev_wm.booked?.[0] ?? 0, prev_wm.booked?.[1] ?? 0];
+		let last_act = expired ? mono : (prev_wm.last_act ?? mono);
+
+		let sample_dt = null;
+		let target_rx = 0;
+		let target_tx = 0;
+		let got_valid = false;
+		for (let c in valid_cands) {
+			let old_cum = (!expired && type(prev_wm?.cums?.[c.dev]) == 'array') ? prev_wm.cums[c.dev] : [0, 0];
+			let cur_cum = [old_cum[0], old_cum[1]];
+			if (c.prev) {
+				let dt = mono - c.prev.mono;
+				if (dt > 0 && dt <= max_dt && c.rx >= c.prev.rx && c.tx >= c.prev.tx) {
+					cur_cum[0] += (c.rx - c.prev.rx);
+					cur_cum[1] += (c.tx - c.prev.tx);
+					if (sample_dt == null || dt < sample_dt)
+						sample_dt = dt;
+					got_valid = true;
+				}
+			}
+			cums[c.dev] = cur_cum;
+			if (cur_cum[0] > target_rx) target_rx = cur_cum[0];
+			if (cur_cum[1] > target_tx) target_tx = cur_cum[1];
+		}
+
+		if (got_valid && sample_dt != null && sample_dt > 0) {
+			let eff_drx = target_rx > booked[0] ? (target_rx - booked[0]) : 0;
+			let eff_dtx = target_tx > booked[1] ? (target_tx - booked[1]) : 0;
+			booked[0] += eff_drx;
+			booked[1] += eff_dtx;
+			if (eff_drx > 0 || eff_dtx > 0)
+				last_act = mono;
+			let rx_rate = int(eff_drx / sample_dt + 0.5);
+			let tx_rate = int(eff_dtx / sample_dt + 0.5);
+			let rec = { rx: rx_rate, tx: tx_rate, drx: eff_drx, dtx: eff_dtx };
+			if (item.dev)
+				per_dev[item.dev] = rec;
+			for (let c in valid_cands) {
+				if (!per_dev[c.dev])
+					per_dev[c.dev] = rec;
+			}
 			total_rx_rate += rx_rate;
 			total_tx_rate += tx_rate;
-			total_drx += drx;
-			total_dtx += dtx;
+			total_drx += eff_drx;
+			total_dtx += eff_dtx;
 			has_sample = true;
 		}
+		next_prev[wm_key] = { cums: cums, booked: booked, last_act: last_act };
 	}
 
 	return {
@@ -756,5 +956,8 @@ export {
 	resolve_wans,
 	discover_wans,
 	collect_router_ips,
+	exclusive_wan_counter,
+	pick_wan_counter,
+	read_wan_device_counters,
 	sample_wan_counters
 };

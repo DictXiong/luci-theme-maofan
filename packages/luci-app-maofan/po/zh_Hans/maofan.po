@@ -1115,8 +1115,8 @@ msgid "Pause"
 msgstr "暂停刷新"
 
 msgctxt "maofan"
-msgid "Wired rates and totals need connection tracking counters or nlbwmon. Wi-Fi rates and totals can use station counters."
-msgstr "有线速率和流量需要连接跟踪计数或 nlbwmon。无线速率和流量仍可通过关联计数器统计。"
+msgid "Wired rates and totals need a dedicated port, connection tracking counters or nlbwmon. Wi-Fi rates and totals can use station counters."
+msgstr "有线速率和流量需要独占网口、连接跟踪计数或 nlbwmon。无线速率和流量仍可通过关联计数器统计。"
 
 msgctxt "maofan"
 msgid "Phone"

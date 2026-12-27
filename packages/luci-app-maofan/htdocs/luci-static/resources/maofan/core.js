@@ -76,6 +76,29 @@ function delta(now, before, seconds, maxWindow) {
 	return (now - before) / seconds;
 }
 
+function currentRate(s, point) {
+	var collector = s.collector;
+	return !!(collector && collector.running && point &&
+	    Number.isFinite(point.rx) && Number.isFinite(point.tx) &&
+	    Number.isFinite(point.time) && point.time === collector.updated &&
+	    point.time <= s.time && s.time - point.time <= 2 * (collector.interval || 3));
+}
+
+// The collector reconciles PPPoE and its lower layers. A raw snapshot
+// delta is only meaningful when both reads used the same counter tree.
+function uplinkRate(s, prev) {
+	var point = s.latest_rate;
+	if (currentRate(s, point))
+		return { time: point.time, rx: point.rx, tx: point.tx };
+
+	var cur = s.counters;
+	var old = prev && prev.counters;
+	if (!cur || !old || cur.source !== old.source)
+		return { time: s.time, rx: null, tx: null };
+	var dt = s.uptime - prev.uptime;
+	return { time: s.time, rx: delta(cur.rx, old.rx, dt), tx: delta(cur.tx, old.tx, dt) };
+}
+
 // Use the existing station samples independently of leases and daily totals.
 // AP TX is a download from the client's perspective. Rates are bytes/s.
 function stationRates(snapshot, previous) {
@@ -326,6 +349,8 @@ return baseclass.extend({
 	ipStatus: ipStatus,
 	uplink: uplink,
 	delta: delta,
+	currentRate: currentRate,
+	uplinkRate: uplinkRate,
 	stationRates: stationRates,
 	cpu: cpu,
 	mergeHistory: mergeHistory,

@@ -41,6 +41,25 @@ if (moved.online[mac].ip != '198.51.100.2' || moved.online[mac].ipv6 != '2001:db
 let wired = client_roster(device, primary, {}, hints, { neighbors: [gw, peer], fdb: [uplink, local] }, () => true);
 if (wired.online[mac].ip != peer.dst || wired.online[mac].ipv6 != '2001:db8:1::2')
 	die('wired clients should keep their LAN address and use hints for missing addresses');
+assert(wired.exclusive[mac] == 'lan1', 'one downstream address owns the port counters');
+
+function exclusive(fdb, wifi, own) {
+	return client_roster(device, primary, wifi ?? {}, {}, { neighbors: [gw, peer], fdb },
+		dev => dev == 'lan1' || dev == 'lan2', own).exclusive[mac];
+}
+let lan_up = { ...uplink, dev: 'lan2' };
+assert(exclusive([lan_up, local, local]) == 'lan1', 'duplicate FDB rows do not imply a switch');
+assert(!exclusive([lan_up, { ...local, dev: 'lan2' }]), 'a gateway on a LAN port is still upstream');
+assert(!exclusive([local]), 'missing gateway path cannot prove a downstream port');
+assert(!exclusive([uplink, local, remote]), 'ambiguous client path');
+assert(!exclusive([uplink, local], station), 'station beats stale wired learning');
+assert(!exclusive([uplink, local], {}, { [mac]: true }), 'router MAC never receives port counters');
+assert(!exclusive([uplink, { ...local, dev: 'dheth0' }]), 'exclude a virtual port');
+let anonymous = { ...local, lladdr: '02:00:00:00:00:dd' };
+assert(!exclusive([uplink, local, anonymous, local]), 'second MAC without IP disqualifies a shared port');
+assert(!exclusive([uplink, { ...anonymous, vlan: 8 }, local]), 'different VLAN on the same port');
+for (let extra in [{ flags: r.NTF_SELF }, { state: r.NUD_PERMANENT }, { lladdr: '01:00:5e:00:00:01' }])
+	assert(exclusive([uplink, local, { ...anonymous, ...extra }]) == 'lan1', 'ignore local and multicast entries');
 check('Other LAN', [gw, peer], [uplink, remote]);
 check(null, [gw, stale], [uplink, remote]);
 check(null, [stale], []);

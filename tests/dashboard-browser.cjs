@@ -60,7 +60,26 @@ async function checkNativeControls(page) {
 	await page.locator('#view').evaluate((view, html) => { view.innerHTML = html; },
 		`<table class="table"><tr class="tr">${controls}</tr></table>${sections}${summary}`);
 	assert.equal(await page.locator('#view button').count(), 16);
-	await page.evaluate(() => { document.documentElement.dataset.darkmode = 'true'; });
+	// Simulate a suspended tab where the old MediaQueryList stays stale
+	// and the browser never delivers a change event.
+	await page.evaluate(() => {
+		window._ = text => text;
+		window.systemDark = false;
+		window.matchMedia = () => ({ matches: window.systemDark, addEventListener() {} });
+		document.body.insertAdjacentHTML('beforeend', '<div id="mf-theme-toggle"><button data-mode="light"></button></div>');
+	});
+	await page.addScriptTag({ content: readFileSync(path.join(media, 'theme.js'), 'utf8') });
+	const html = page.locator('html');
+	assert.equal(await html.getAttribute('data-darkmode'), 'false');
+	await page.evaluate(() => { window.systemDark = true; window.dispatchEvent(new Event('focus')); });
+	assert.equal(await html.getAttribute('data-darkmode'), 'true', 'focus refreshes system dark mode');
+	await page.locator('#mf-theme-toggle button').evaluate(button => button.click());
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	assert.equal(await html.getAttribute('data-darkmode'), 'false', 'focus preserves a manual override');
+	await page.evaluate(() => {
+		document.getElementById('mf-theme-toggle').remove();
+		document.documentElement.dataset.darkmode = 'true';
+	});
 	const metric = page.locator('[data-mlo-summary-box] > div > div');
 	assert.equal(await metric.evaluate(el => {
 		const ref = document.createElement('div');
@@ -263,6 +282,7 @@ async function run(browser) {
 		window.data.clients[0].wireless.ssid = '';
 		window.data.clients[1].wireless = null;
 		window.data.clients[1].access = 'Wired';
+		window.data.accounting.source = 'wired';
 	});
 	await page.waitForFunction(n => window.reads > n, reads);
 	assert.equal(await multi.locator('.mf-signal-td').innerText(), '—');
@@ -271,6 +291,9 @@ async function run(browser) {
 	assert.equal(await rows.count(), 3);
 	assert.equal(await page.locator('.mf-wifi-extra summary:focus').count(), 1);
 	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Wired');
+	assert.doesNotMatch(await page.locator('main').innerText(), /Wired rates and totals need/);
+	assert.deepEqual(await page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' })
+		.locator('.mf-total-cell .mf-rate-num').allInnerTexts(), ['—', '—']);
 	assert.equal(await page.locator('.mf-access-ssid:visible').count(), 0);
 	assert.equal(await ssid.textContent(), '');
 	await checkCompactAlignment(page.locator('.mf-table tbody tr').filter({ hasText: 'Legacy' }));

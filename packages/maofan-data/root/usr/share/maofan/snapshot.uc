@@ -5,8 +5,9 @@ import { cursor } from 'uci';
 import { nlbw_totals } from './client-traffic.uc';
 import { client_name, local_devices } from './client-name.uc';
 import { count_connections } from './connection-counts.uc';
-import { discover_wans, strip_vlan, lan_parent, gateway_latency, gateway_latency_miss, stun_endpoint } from './wan.uc';
+import { discover_wans, read_wan_device_counters, strip_vlan, lan_parent, gateway_latency, gateway_latency_miss, stun_endpoint } from './wan.uc';
 import { query_wireless } from './wifi.uc';
+import { usb_ports_for } from './usb.uc';
 import { scan_clients, is_physical_wired_dev } from './clients.uc';
 import { band_names, format_custom_access } from './links.uc';
 import { format_display_ip } from './iputil.uc';
@@ -79,28 +80,18 @@ let primary = wan_info.primary;
 let iface = primary?.name ?? 'wan';
 let dev = primary?.device ?? null;
 
+let wan_stats = read_wan_device_counters(wan_info);
+let wan_counters = wan_stats.by_wan;
 let counters = null;
-let wan_counters = {};
-let seen_cdev = {};
-let sum_rx = 0, sum_tx = 0, have_counters = false;
-for (let w in wan_info.wans) {
-	let wdev = w.device;
-	if (w.up && type(wdev) == 'string' && match(wdev, /^[A-Za-z0-9_.:-]{1,32}$/)) {
-		let rx = num('/sys/class/net/' + wdev + '/statistics/rx_bytes');
-		let tx = num('/sys/class/net/' + wdev + '/statistics/tx_bytes');
-		if (rx != null && tx != null) {
-			wan_counters[w.name] = { rx: rx, tx: tx };
-			if (!seen_cdev[wdev]) {
-				seen_cdev[wdev] = true;
-				sum_rx += rx;
-				sum_tx += tx;
-				have_counters = true;
-			}
-		}
+if (length(wan_stats.list)) {
+	let rx = 0, tx = 0, sources = [];
+	for (let item in wan_stats.list) {
+		rx += item.rx;
+		tx += item.tx;
+		push(sources, item.dev + '=' + item.source);
 	}
+	counters = { rx, tx, source: join(',', sources) };
 }
-if (have_counters)
-	counters = { rx: sum_rx, tx: sum_tx };
 
 let proc_stat = split(trim(fs.readfile('/proc/stat') ?? ''), '\n');
 let cpu_line = proc_stat[0] ?? '';
@@ -717,8 +708,7 @@ function collect_ports(wans, lan_status, uplink_role) {
 let ports = collect_ports(wan_info.wans, lan, wan_info.role);
 
 function collect_usb_ports() {
-	let hubs = [];
-	let attached = [];
+	let hubs = [], attached = [];
 	for (let p in (fs.glob('/sys/bus/usb/devices/*') ?? [])) {
 		let name = split(p, '/')[5];
 		if (!name || index(name, ':') >= 0)
@@ -726,72 +716,19 @@ function collect_usb_ports() {
 		let cls = read_str(p + '/bDeviceClass');
 		if (!cls)
 			continue;
-		let spd = num(p + '/speed');
+		let speed = num(p + '/speed') ?? 480;
+		let prod = read_str(p + '/product'), mfg = read_str(p + '/manufacturer');
 		if (match(name, /^usb\d+$/)) {
-			let mc = num(p + '/maxchild') ?? 1;
-			push(hubs, { name, bus: +substr(name, 3), speed: spd ?? 480, maxchild: mc > 0 ? mc : 1 });
-		} else if (match(name, /^\d+-\d+(\.\d+)*$/)) {
-			// Skip intermediate hubs when reporting attached peripherals
-			if (cls == '09')
-				continue;
+			let link = fs.readlink(p) ?? name;
+			push(hubs, { bus: +substr(name, 3), speed, link, maxchild: num(p + '/maxchild'),
+				description: (mfg ?? '') + ' ' + (prod ?? '') });
+		} else if (cls != '09' && match(name, /^\d+-\d+(\.\d+)*$/)) {
 			let parts = split(name, '-');
-			let bus = +parts[0];
-			let port_num = +(split(parts[1], '.')[0]);
-			let prod = read_str(p + '/product');
-			let mfg = read_str(p + '/manufacturer');
-			let label = prod ? (mfg && index(lc(prod), lc(mfg)) < 0 ? (mfg + ' ' + prod) : prod) : (mfg ?? ('USB ' + name));
-			push(attached, {
-				name,
-				bus,
-				port_num,
-				speed: spd ?? 480,
-				product: label
-			});
+			let product = prod ? (mfg && index(lc(prod), lc(mfg)) < 0 ? mfg + ' ' + prod : prod) : (mfg ?? 'USB ' + name);
+			push(attached, { bus: +parts[0], port: +split(parts[1], '.')[0], speed, product });
 		}
 	}
-	if (!length(hubs))
-		return [];
-
-	// Pair xHCI companion USB 2.0 + USB 3.x root hubs that share physical receptacles
-	let max_usb3 = 0, max_usb2 = 0, has_usb3 = false;
-	for (let h in hubs) {
-		if (h.speed >= 5000) {
-			has_usb3 = true;
-			if (h.maxchild > max_usb3) max_usb3 = h.maxchild;
-		} else {
-			if (h.maxchild > max_usb2) max_usb2 = h.maxchild;
-		}
-	}
-	let slot_count = max_usb3 > 0 ? max_usb3 : max_usb2;
-	if (slot_count < length(attached))
-		slot_count = length(attached);
-	if (slot_count > 4)
-		slot_count = 4;
-
-	let result = [];
-	for (let i = 1; i <= slot_count; i++) {
-		let dev_found = null;
-		for (let a in attached) {
-			if (a.port_num == i) {
-				dev_found = a;
-				break;
-			}
-		}
-		if (!dev_found && slot_count == 1 && length(attached) > 0)
-			dev_found = attached[0];
-		let gen_label = has_usb3 ? 'USB 3.0' : 'USB 2.0';
-		push(result, {
-			name: 'usb' + i,
-			label: slot_count == 1 ? gen_label : ('USB ' + i),
-			role: 'usb',
-			media: 'usb',
-			up: dev_found != null,
-			speed: dev_found ? dev_found.speed : null,
-			usb_gen: dev_found ? (dev_found.speed >= 5000 ? 'USB 3.0' : 'USB 2.0') : gen_label,
-			product: dev_found ? dev_found.product : null
-		});
-	}
-	return result;
+	return usb_ports_for(hubs, attached);
 }
 
 let usb_ports = collect_usb_ports();
@@ -997,11 +934,12 @@ if (cache_valid && type(cache.devices) == 'object') {
 }
 
 // A native nlbwmon billing period is separate from the rolling daily
-// ledger. Station totals remain usable even without kernel accounting.
+// ledger. Dedicated port and station counters also work without kernel accounting.
 let has_ct = (cache_valid && cache.accounting_source == 'conntrack') ||
 	(fs.access('/proc/net/nf_conntrack') && trim(fs.readfile('/proc/sys/net/netfilter/nf_conntrack_acct') ?? '') == '1');
 let accounting_source = billing ? 'nlbwmon' : (has_ct ? 'conntrack' :
-	(cache_valid && cache.station_counters ? 'station' : 'none'));
+	(cache_valid && cache.wired_counters ? 'wired' :
+	(cache_valid && cache.station_counters ? 'station' : 'none')));
 
 let wans_out = [];
 let probe_gateway = cfg.get('maofan', 'main', 'probe_gateway') == '1';

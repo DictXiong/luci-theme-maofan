@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-13';
+var VERSION = '1.3.0-14';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -1782,7 +1782,7 @@ function mount(root, api) {
 		};
 		var nlbwNoticeEl = add(el('div', 'mf-notice warn'), [
 			icon('alert', 'mf-notice-svg'),
-			el('span', '', _('Wired rates and totals need connection tracking counters or nlbwmon. Wi-Fi rates and totals can use station counters.', 'maofan'))
+			el('span', '', _('Wired rates and totals need a dedicated port, connection tracking counters or nlbwmon. Wi-Fi rates and totals can use station counters.', 'maofan'))
 		]);
 		nlbwNoticeEl.style.display = 'none';
 
@@ -2424,23 +2424,11 @@ function mount(root, api) {
 			needHistory = false;
 		}
 
-		var prev = s._previous || null;
-		var dt = prev ? s.uptime - prev.uptime : 0;
-		var rx = core.delta(s.counters && s.counters.rx, prev && prev.counters && prev.counters.rx, dt);
-		var tx = core.delta(s.counters && s.counters.tx, prev && prev.counters && prev.counters.tx, dt);
+		var point = core.uplinkRate(s, s._previous);
+		if (point.rx != null || !samples.length)
+			samples = core.mergeHistory(samples, [point], s.time, 900);
 
-		var pointTime = s.time;
-		if (rx == null && s.latest_rate && s.latest_rate.rx != null) {
-			rx = s.latest_rate.rx;
-			tx = s.latest_rate.tx;
-			if (s.latest_rate.time)
-				pointTime = s.latest_rate.time;
-		}
-
-		if (rx != null || !samples.length)
-			samples = core.mergeHistory(samples, [{ time: pointTime, rx: rx, tx: tx }], s.time, 900);
-
-		return { rx: rx, tx: tx };
+		return { rx: point.rx, tx: point.tx };
 	}
 
 	function resolveDeviceRates(s) {
@@ -2544,7 +2532,7 @@ function mount(root, api) {
 				if (!w.up) {
 					downParts.push(lbl + (' ' + _('offline', 'maofan')));
 					upParts.push(lbl + (' ' + _('offline', 'maofan')));
-				} else if (w.rate && w.rate.rx != null) {
+				} else if (core.currentRate(s, w.rate)) {
 					hasPerWanRate = true;
 					downParts.push(lbl + ' ' + core.rate(w.rate.rx));
 					upParts.push(lbl + ' ' + core.rate(w.rate.tx));
@@ -2728,6 +2716,8 @@ function mount(root, api) {
 		// Clients (Online & Offline)
 		var acc = s.accounting || {};
 		var wiredAccounting = acc.available && acc.source !== 'station';
+		// A dedicated port counter cannot establish a zero for unrelated clients.
+		var networkAccounting = wiredAccounting && acc.source !== 'wired';
 		var periodLabel = acc.period ? _(acc.period, 'maofan') : _('This month', 'maofan');
 		setText(ui.periodBtnMonth, periodLabel);
 		ui.periodBtnMonth.classList.toggle('is-active', trafficPeriodMode === 'period');
@@ -2746,7 +2736,7 @@ function mount(root, api) {
 			return {
 				client: client,
 				t: t,
-				todayT: todayTotals[client.mac] || (wiredAccounting ? { rx: 0, tx: 0 } : null),
+				todayT: todayTotals[client.mac] || (networkAccounting ? { rx: 0, tx: 0 } : null),
 				nowSec: s.time,
 				periodLabel: periodLabel,
 				dailyDates: dailyDates,

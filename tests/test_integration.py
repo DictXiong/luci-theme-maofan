@@ -31,6 +31,7 @@ class IntegrationTests(unittest.TestCase):
         for name, asset in [('header', 'cascade.css'), ('sysauth', 'login.css'), ('footer', 'theme.js')]:
             self.assertIn(asset + '?v=' + theme + '"', (templates / (name + '.ut')).read_text())
         self.assertIn('MaoFan ' + theme.replace('-', '-r'), (templates / 'footer.ut').read_text())
+        self.assertIn("var THEME_VER = '" + theme + "'", (THEME / 'htdocs/luci-static/maofan/theme.js').read_text())
         self.assertIn("var VERSION = '" + version(APP) + "'", (RESOURCES / 'maofan/dashboard.js').read_text())
 
     def test_dashboard_follows_luci(self):

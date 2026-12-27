@@ -27,7 +27,9 @@ export function is_physical_wired_dev(name, switch_cpu_devs) {
 	if (match(lc(name), /^(wlan|phy[0-9]|ra[0-9]|rai[0-9]|rax[0-9]|apcli|wds|wl[0-9]|ath[0-9]|wifi|mesh)/))
 		return false;
 	let base = '/sys/class/net/' + name;
-	if (!fs.access(base + '/carrier'))
+	// A veth can have a physical-looking name such as dheth0.
+	if (index(fs.readlink(base) ?? '', '/devices/virtual/') >= 0 ||
+	    fs.access(base + '/bridge') || !fs.access(base + '/carrier'))
 		return false;
 	if (fs.access(base + '/wireless') || fs.access(base + '/phy80211'))
 		return false;
@@ -43,14 +45,21 @@ function learned_on(row) {
 }
 
 function bridge_ports(device, entries) {
-	let ports = {};
+	let ports = {}, owners = {};
 	for (let row in entries) {
-		if (!device || learned_on(row) != device)
+		let bridge = learned_on(row);
+		if (!bridge)
 			continue;
 		let mac = lc(row.lladdr);
-		ports[mac] = mac in ports && ports[mac] != row.dev ? null : row.dev;
+		if (mac == '00:00:00:00:00:00' || !match(mac, /^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$/))
+			continue;
+		// A port counter covers all VLANs, including clients with no IP.
+		let dev = row.dev;
+		owners[dev] = dev in owners && owners[dev] != mac ? null : mac;
+		if (bridge == device)
+			ports[mac] = mac in ports && ports[mac] != dev ? null : dev;
 	}
-	return ports;
+	return { ports, owners };
 }
 
 function usable(row) {
@@ -147,10 +156,10 @@ export function client_addresses(cfg, call, interfaces, tables) {
 			if (leases[mac] || verified[mac] || on_lan(ip))
 				bind(ip, mac);
 
-	return { lan, router_ips, by_ip, leases, hints };
+	return { lan, router_ips, router_macs, by_ip, leases, hints };
 }
 
-export function client_roster(device, primary, wireless, hints, tables, wired_port) {
+export function client_roster(device, primary, wireless, hints, tables, wired_port, router_macs) {
 	let gateway = lan_gateway(primary, device);
 	let upstream = {}, neighbors = {}, online = {};
 	for (let row in tables.neighbors) {
@@ -180,12 +189,12 @@ export function client_roster(device, primary, wireless, hints, tables, wired_po
 		}
 	}
 
-	let ports = bridge_ports(device, tables.fdb);
+	let { ports, owners } = bridge_ports(device, tables.fdb);
 	let uplink = length(upstream) == 1 ? ports[keys(upstream)[0]] : null;
 	// On a LAN uplink, don't guess which ports are downstream if the
 	// gateway path is missing or ambiguous.
 	let can_locate = primary?.role == 'wan' || uplink != null;
-	let wired = {};
+	let wired = {}, exclusive = {};
 	// A station's LAN neighbor can belong to its previous SSID.
 	for (let mac, station in wireless) {
 		let hint = hints[mac], n = neighbors[mac];
@@ -196,10 +205,12 @@ export function client_roster(device, primary, wireless, hints, tables, wired_po
 	}
 
 	for (let mac, n in neighbors) {
-		if (online[mac] || upstream[mac])
+		if (online[mac] || upstream[mac] || router_macs?.[mac])
 			continue;
 		let port = ports[mac];
 		let downstream = can_locate && port && port != uplink && (wired[port] ??= wired_port(port));
+		if (downstream && owners[port] == mac)
+			exclusive[mac] = port;
 		if (downstream || n.state) {
 			let hint = hints[mac];
 			online[mac] = {
@@ -208,7 +219,7 @@ export function client_roster(device, primary, wireless, hints, tables, wired_po
 			};
 		}
 	}
-	return { online, upstream, gateway };
+	return { online, upstream, gateway, exclusive };
 }
 
 function neighbors(family) {
@@ -223,7 +234,14 @@ export function neighbor_tables() {
 export function scan_clients(cfg, call, wan_info, wireless) {
 	let tables = neighbor_tables();
 	let addresses = client_addresses(cfg, call, values(wan_info.by_name), tables);
-	let roster = client_roster(addresses.lan.l3_device, wan_info.primary, wireless,
-		addresses.hints, tables, is_physical_wired_dev);
+	let wan_ports = {};
+	for (let w in wan_info.wans)
+		if (w.role == 'wan') {
+			if (w.device) wan_ports[w.device] = true;
+			if (w.phys_device) wan_ports[w.phys_device] = true;
+		}
+	let roster = client_roster(addresses.lan.l3_device ?? addresses.lan.device ?? 'br-lan',
+		wan_info.primary, wireless, addresses.hints, tables,
+		port => is_physical_wired_dev(port, wan_ports), addresses.router_macs);
 	return { ...roster, ...addresses };
 }

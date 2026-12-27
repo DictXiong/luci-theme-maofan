@@ -71,6 +71,17 @@ assert.equal(core.delta(40, 10, 3), 10);
 assert.equal(core.delta(400, 100, 60), null);
 assert.equal(core.delta(400, 100, 60, 120), 5);
 
+const previousUplink = { uptime: 10, counters: { source: 'pppoe-wan', rx: 500, tx: 400 } };
+const uplinkSample = {
+	time: 100, uptime: 13, counters: { source: 'eth0.2', rx: 2000, tx: 1000 },
+	latest_rate: { time: 99, rx: 42, tx: 10 }, collector: { running: true, updated: 99, interval: 3 }
+};
+assert.deepEqual(core.uplinkRate(uplinkSample, previousUplink), uplinkSample.latest_rate);
+assert.deepEqual(core.uplinkRate({ ...uplinkSample, time: 107 }, previousUplink), { time: 107, rx: null, tx: null });
+assert.deepEqual(core.uplinkRate({ ...uplinkSample, collector: { running: false } }, previousUplink), { time: 100, rx: null, tx: null });
+assert.deepEqual(core.uplinkRate({ ...uplinkSample, time: 107 }, { ...previousUplink, counters: { ...previousUplink.counters, source: 'eth0.2' } }),
+	{ time: 107, rx: 500, tx: 200 });
+
 // Aggregate bytes on a station need no IP. A second browser repaint must
 // not be counted as a new sample or grow the chart beyond its window.
 const ap = { device: 'ap-mld0', ssid: 'test', connected_time: 300, sample_ms: 5000,

@@ -2,9 +2,9 @@
 import * as fs from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
-import { station_sample, account_clients, nlbw_totals } from './client-traffic.uc';
+import { station_sample, wired_samples, reconcile_clients, account_clients, nlbw_totals } from './client-traffic.uc';
 import { sample_conntrack_flow, attribute_flow, prune_conntrack_flows } from './conntrack-accounting.uc';
-import { collect_router_ips, discover_wans, sample_wan_counters } from './wan.uc';
+import { collect_router_ips, discover_wans, read_wan_device_counters, sample_wan_counters } from './wan.uc';
 import { query_wireless } from './wifi.uc';
 import { scan_clients } from './clients.uc';
 import { cached_canon, canon_ip } from './iputil.uc';
@@ -188,8 +188,8 @@ let cpu_percent = null;
 
 let devices = {};
 let device_updated = null;
-let prev_stations = {};
-let prev_nlbw = null;
+let prev_clients = { stations: {}, wired: {} };
+let ledger = {};
 let last_device_poll_mono = null;
 let wan_latencies = {};
 let gateway_latency_ms = null;
@@ -404,7 +404,7 @@ function poll_known_clients(now_ts, wan_info) {
 		daily_dirty = true;
 	}
 
-	return stations;
+	return { stations, wired: wired_samples(roster.exclusive, read_num) };
 }
 
 function append_rate(entry, rx, tx) {
@@ -415,14 +415,18 @@ function append_rate(entry, rx, tx) {
 		shift(entry.history);
 }
 
-function update_device_rates(deltas, dt, now) {
+function record_rate(mac, pair, dt, now) {
+	let entry = devices[mac] ??= { history: [] };
+	entry.seen = now;
+	append_rate(entry, int(pair[0] / dt + 0.5), int(pair[1] / dt + 0.5));
+}
+
+function update_device_rates(deltas, dt, now, skip) {
 	for (let mac, pair in deltas) {
-		let entry = devices[mac] ??= { history: [] };
-		entry.seen = now;
-		append_rate(entry, int(pair[0] / dt + 0.5), int(pair[1] / dt + 0.5));
+		if (!skip?.[mac]) record_rate(mac, pair, dt, now);
 	}
 	for (let mac, entry in devices)
-		if (!deltas[mac] && now - entry.seen <= DEVICE_TTL)
+		if (!skip?.[mac] && !deltas[mac] && now - entry.seen <= DEVICE_TTL)
 			append_rate(entry, 0, 0);
 	device_updated = now;
 }
@@ -502,38 +506,44 @@ function poll_conntrack_accounting(mono, now) {
 				pending[0] += pair[0];
 				pending[1] += pair[1];
 			}
-			update_device_rates(step_deltas, dt, now);
+			update_device_rates(step_deltas, dt, now, prev_clients.wired);
 		}
 	}
 	ct_live_prev_mono = mono;
 	return true;
 }
 
-function update_daily_clients(now, mono, stations) {
+function update_daily_clients(now, mono, clients) {
 	let dt = last_device_poll_mono == null ? 0 : mono - last_device_poll_mono;
-	let deltas = ct_pending;
-	ct_pending = {};
-
-	// Keep the external billing period independent of the local daily ledger.
-	let nlbw = !ct_available && fs.access('/usr/sbin/nlbw') ? read_nlbw_totals() : null;
-	if (nlbw && prev_nlbw && dt > 0 && dt <= 120) {
-		for (let mac, cur in nlbw) {
-			let prev = prev_nlbw[mac];
-			if (prev && cur.rx >= prev.rx && cur.tx >= prev.tx)
-				deltas[mac] = [cur.rx - prev.rx, cur.tx - prev.tx];
-		}
-		update_device_rates(deltas, dt, now);
-	}
-	prev_nlbw = nlbw;
-
+	clients.nlbw = fs.access('/usr/sbin/nlbw') ? read_nlbw_totals() : null;
 	let today = date_key(now);
 	if (dt > 0 && dt <= 120) {
+		let deltas = reconcile_clients(ledger, mono, dt, ct_pending, prev_clients, clients);
 		let bucket = daily_days[today] ??= {};
-		account_clients(bucket, prev_stations, stations, dt, deltas);
-		if (length(stations) || length(deltas))
+		account_clients(bucket, prev_clients.stations, clients.stations, dt, deltas);
+		if (length(clients.stations) || length(deltas))
 			daily_dirty = true;
+
+		// Refresh exclusive ports together with the FDB. Other clients
+		// keep their faster conntrack samples and Wi-Fi driver rates.
+		if (!ct_available) {
+			update_device_rates(deltas, dt, now);
+		} else {
+			for (let mac in clients.wired) {
+				let pair = deltas[mac] ?? [0, 0];
+				// Keep current CT throughput visible during catch-up.
+				for (let i = 0; i < 2; i++)
+					if (ct_pending[mac]?.[i] > pair[i])
+						pair[i] = ct_pending[mac][i];
+				record_rate(mac, pair, dt, now);
+				device_updated = now;
+			}
+		}
+	} else {
+		ledger = {};
 	}
-	prev_stations = stations;
+	ct_pending = {};
+	prev_clients = clients;
 	last_device_poll_mono = mono;
 
 	for (let mac, entry in devices)
@@ -608,8 +618,9 @@ function write_history(now, mono, primary_name) {
 		wan_rates: wan_rates,
 		wan_latest: wan_latest,
 		wan_samples: wan_samples,
-		accounting_source: ct_available ? 'conntrack' : (prev_nlbw ? 'nlbwmon' : 'none'),
-		station_counters: length(prev_stations) > 0,
+		accounting_source: ct_available ? 'conntrack' : (prev_clients.nlbw ? 'nlbwmon' : 'none'),
+		station_counters: length(prev_clients.stations) > 0,
+		wired_counters: length(prev_clients.wired) > 0,
 		device_interval: ct_available ? ct_live_interval : DEVICE_INTERVAL,
 		device_updated: device_updated,
 		devices: exported_devices
@@ -644,18 +655,7 @@ while (running) {
 	wan_up_devices = wan_info.up_devices;
 	wan_device = primary?.device ?? null;
 
-	let cur_devs = [];
-	let seen_dev = {};
-	for (let w in wan_info.wans) {
-		let dev = w.device;
-		if (!w.up || type(dev) != 'string' || !match(dev, /^[A-Za-z0-9_.:-]{1,32}$/) || seen_dev[dev])
-			continue;
-		seen_dev[dev] = true;
-		let rx = read_num('/sys/class/net/' + dev + '/statistics/rx_bytes');
-		let tx = read_num('/sys/class/net/' + dev + '/statistics/tx_bytes');
-		if (rx != null && tx != null)
-			push(cur_devs, { dev: dev, rx: rx, tx: tx });
-	}
+	let cur_devs = read_wan_device_counters(wan_info).list;
 
 	if (length(cur_devs) && mono != null) {
 		let res = sample_wan_counters(prev_wan_counters, cur_devs, mono, interval);
@@ -691,6 +691,8 @@ while (running) {
 				wan_days[cur_day] = wd;
 				daily_dirty = true;
 			}
+		} else {
+			wan_latest = null;
 		}
 	} else {
 		prev_wan_counters = {};
@@ -715,7 +717,7 @@ while (running) {
 	// for both endpoints even while a station supplies its own byte totals.
 	if (mono != null) {
 		let refresh = last_device_poll_mono == null || mono - last_device_poll_mono >= DEVICE_INTERVAL;
-		let stations = refresh ? poll_known_clients(now, wan_info) : null;
+		let clients = refresh ? poll_known_clients(now, wan_info) : null;
 		let ct_cnt = read_num('/proc/sys/net/netfilter/nf_conntrack_count') ?? 0;
 		ct_live_interval = ct_cnt > 6000 ? 9 : (ct_cnt > 3500 ? 6 : CT_LIVE_INTERVAL);
 		if (ct_last_poll_mono == null || mono - ct_last_poll_mono >= ct_live_interval) {
@@ -725,7 +727,7 @@ while (running) {
 				ct_live_prev_mono = null;
 		}
 		if (refresh)
-			update_daily_clients(now, mono, stations);
+			update_daily_clients(now, mono, clients);
 	}
 
 	// 4. Low-frequency per-WAN gateway ICMP latency probe (every 15s, backs off if unreachable)
