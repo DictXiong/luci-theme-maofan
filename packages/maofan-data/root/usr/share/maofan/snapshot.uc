@@ -71,6 +71,9 @@ try {
 } catch (e) {}
 let include_history = !!(req && req.history);
 
+// Read history before taking the timestamp. A collector tick during
+// the slower network queries must not appear newer than this snapshot.
+let cache = parse(fs.readfile(HISTORY_PATH));
 let now = time();
 let board = call('system', 'board');
 let info = call('system', 'info');
@@ -907,15 +910,14 @@ function match_wan_nat(raw_n, w) {
 	return entry;
 }
 
-// Read RAM ring-buffer cache from maofan-collector (if running & fresh)
-let cache = parse(fs.readfile(HISTORY_PATH));
 let cache_valid = false;
 if (cache && type(cache) == 'object') {
 	let max_stale = (cache.interval ?? 3) * 10;
 	if (max_stale < 30)
 		max_stale = 30;
 	let sig_ok = cache.wan_sig != null ? (cache.wan_sig == wan_info.signature) : (cache.wan == iface);
-	if (sig_ok && (now - (cache.updated ?? 0)) <= max_stale)
+	let age = now - (cache.updated ?? 0);
+	if (sig_ok && age >= 0 && age <= max_stale)
 		cache_valid = true;
 }
 

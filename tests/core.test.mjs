@@ -77,6 +77,8 @@ const uplinkSample = {
 	latest_rate: { time: 99, rx: 42, tx: 10 }, collector: { running: true, updated: 99, interval: 3 }
 };
 assert.deepEqual(core.uplinkRate(uplinkSample, previousUplink), uplinkSample.latest_rate);
+assert.equal(core.currentRate({ ...uplinkSample, time: 99 }, uplinkSample.latest_rate), true);
+assert.equal(core.currentRate({ ...uplinkSample, time: 98 }, uplinkSample.latest_rate), false);
 assert.deepEqual(core.uplinkRate({ ...uplinkSample, time: 107 }, previousUplink), { time: 107, rx: null, tx: null });
 assert.deepEqual(core.uplinkRate({ ...uplinkSample, collector: { running: false } }, previousUplink), { time: 100, rx: null, tx: null });
 assert.deepEqual(core.uplinkRate({ ...uplinkSample, time: 107 }, { ...previousUplink, counters: { ...previousUplink.counters, source: 'eth0.2' } }),

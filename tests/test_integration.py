@@ -65,6 +65,10 @@ class IntegrationTests(unittest.TestCase):
         for source in (DATA / 'usr/share/maofan').glob('*.uc'):
             self.assertNotRegex(source.read_text(), r"""\.(?:set|commit|delete|add)\(['"](?!maofan['"])""")
 
+    def test_snapshot_timestamps_after_reading_history(self):
+        snapshot = (DATA / 'usr/share/maofan/snapshot.uc').read_text()
+        self.assertLess(snapshot.index('fs.readfile(HISTORY_PATH)'), snapshot.index('let now = time()'))
+
     def test_collection_is_local_and_volatile(self):
         config = (DATA / 'etc/config/maofan').read_text()
         self.assertIn("option wallpaper_mode 'gradient'", config)
