@@ -84,6 +84,55 @@ function lan_gateway(primary, device) {
 		? primary.gateway : null;
 }
 
+function valid_counter_device(dev) {
+	return type(dev) == 'string' && !!match(dev, /^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,14}$/);
+}
+
+function is_cellular_proto(proto) {
+	return !!match(lc('' + (proto ?? '')), /^(wwan|qmi|mbim|ncm|3g|lte|gobinet|modemmanager)$/);
+}
+
+function is_wifi_netdev(dev) {
+	if (type(dev) != 'string' || !length(dev))
+		return false;
+	if (match(lc(dev), /^(phy[0-9]+[-_]|wlan|apcli|sta[0-9]|wds|ra[0-9]|rai[0-9]|rax[0-9]|wl[0-9]|ath[0-9]|wifi)/))
+		return true;
+	if (valid_counter_device(dev) &&
+	    (fs.access('/sys/class/net/' + dev + '/wireless') || fs.access('/sys/class/net/' + dev + '/phy80211')))
+		return true;
+	return false;
+}
+
+// Detect a cellular/CPE uplink so the dashboard can label it "CPE" instead of
+// a wired "WAN" (e.g. cpe_4 is a dhcp child sharing eth1 with the wwan parent cpe).
+// A DHCP uplink named "wwan" may be Wi-Fi (including a down WISP
+// interface with no netdev yet). Only the corresponding proto is cellular.
+function is_cellular_wan(name, st, dump_list) {
+	if (!st)
+		return false;
+	let dev = type(st.device) == 'string' && length(st.device) ? st.device : null;
+	let l3 = type(st.l3_device) == 'string' && length(st.l3_device) ? st.l3_device : null;
+	if (is_wifi_netdev(dev) || is_wifi_netdev(l3))
+		return false;
+	if (is_cellular_proto(st.proto))
+		return true;
+	let n = lc('' + (name ?? ''));
+	if (match(n, /^(cpe|cellular|modem|4g|5g|lte)([_-].*)?$/))
+		return true;
+	for (let item in (dump_list ?? [])) {
+		if (!item || item.interface == name || !is_cellular_proto(item.proto))
+			continue;
+		let idev = type(item.device) == 'string' && length(item.device) ? item.device : null;
+		let il3 = type(item.l3_device) == 'string' && length(item.l3_device) ? item.l3_device : null;
+		if ((dev && idev && (dev == idev || strip_vlan(dev) == strip_vlan(idev))) ||
+		    (dev && il3 && dev == il3) ||
+		    (l3 && idev && l3 == idev) ||
+		    (l3 && il3 && l3 == il3))
+			return true;
+	}
+	return false;
+}
+
 function extract_gateway(st) {
 	for (let r in (st?.route ?? [])) {
 		if (r?.target == '0.0.0.0' && r?.mask == 0 && type(r?.nexthop) == 'string' && length(r.nexthop))
@@ -201,7 +250,22 @@ function extract_ipv6(st, st6_list, kernel_v6_addr, lan_pd_fallback) {
 	return { ipv6, ipv6_addr, ipv6_prefix };
 }
 
-function format_wan_label(name, total_count) {
+function strip_v4_suffix(name) {
+	let s = '' + (name ?? '');
+	if (match(s, /[_-]4$/))
+		return substr(s, 0, length(s) - 2);
+	return s;
+}
+
+function format_wan_label(name, total_count, cellular, cellular_count) {
+	if (cellular) {
+		// Multiple cellular uplinks need distinct labels (e.g. CPE / CPE2);
+		// drop the IPv4 child suffix ("cpe_4" -> "cpe") and collapse a sole
+		// cellular WAN to the generic "CPE".
+		if ((cellular_count ?? 1) > 1)
+			return uc(strip_v4_suffix(name));
+		return 'CPE';
+	}
 	if (total_count <= 1)
 		return 'WAN';
 	return uc(name);
@@ -541,6 +605,17 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 	let up_dev_seen = {};
 	let up_devices = [];
 
+	let cellular_names = {};
+	let cellular_count = 0;
+
+	for (let name in selected_names) {
+		let entry_role = (role == 'lan' || name == 'lan') ? 'lan' : 'wan';
+		if (entry_role == 'wan' && is_cellular_wan(name, by_name[name] ?? {}, list)) {
+			cellular_names[name] = true;
+			cellular_count++;
+		}
+	}
+
 	for (let name in selected_names) {
 		let st = by_name[name] ?? {};
 		let st6_list = pair_ipv6_statuses(name, st, selected_set, list, by_name);
@@ -562,7 +637,8 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 		let v6 = extract_ipv6(st, st6_list, k_v6, pd_fb);
 		let entry = {
 			name: name,
-			label: entry_role == 'lan' ? 'LAN' : format_wan_label(name, total_count),
+			label: entry_role == 'lan' ? 'LAN' : format_wan_label(name, total_count, cellular_names[name], cellular_count),
+			cellular: !!cellular_names[name],
 			role: entry_role,
 			bypass: entry_bypass,
 			up: st.up != null ? is_up : null,
@@ -604,6 +680,7 @@ function resolve_wans(cfg_wan, dump_list, fw_zones, opts) {
 		signature: join(',', selected_names),
 		up_devices: up_devices,
 		dump_list: list,
+		wan_zone: wan_zone_seen,
 		by_name: by_name
 	};
 }
@@ -688,10 +765,6 @@ function read_sys_num(path) {
 	return v == v ? v : null;
 }
 
-function valid_counter_device(dev) {
-	return type(dev) == 'string' && !!match(dev, /^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,14}$/);
-}
-
 // An L2 counter can stand in for PPPoE only when it belongs to this
 // uplink alone. A shared trunk can still have an exclusive WAN VLAN.
 function exclusive_wan_counter(dev, w, dump_list, bridge_members, children) {
@@ -730,20 +803,32 @@ function pick_wan_counter(sel, alt) {
 	return (alt.rx + alt.tx) > (sel.rx + sel.tx) ? alt : sel;
 }
 
+function read_device_counter(dev) {
+	if (!valid_counter_device(dev))
+		return null;
+	let dir = '/sys/class/net/' + dev + '/statistics/';
+	let rx = read_sys_num(dir + 'rx_bytes'), tx = read_sys_num(dir + 'tx_bytes');
+	return rx != null && tx != null ? { dev, rx, tx } : null;
+}
+
 // Snapshots expose one raw pair. The collector tracks all exclusive
 // candidates separately and reconciles deltas per logical WAN below.
-function read_wan_device_counters(wan_info) {
+function read_wan_device_counters(wan_info, rate_device) {
+	// Only an explicit override may charge a shared trunk to the aggregate.
+	// Keep the ordinary per-WAN baselines separate from this raw counter.
+	let aggregate = wan_info.role == 'wan' && valid_counter_device(rate_device) &&
+		length(filter(wan_info.wans, w => w.up)) ? read_device_counter(rate_device) : null;
 	let list = [], by_wan = {}, seen = {};
 	let bridge_members = null;
 	for (let w in wan_info.wans) {
 		if (!w.up || !valid_counter_device(w.device))
 			continue;
 		let devs = [w.device];
-		if (w.proto == 'pppoe' || match(w.device, /^pppoe-/)) {
+		if (w.device != aggregate?.dev && (w.proto == 'pppoe' || match(w.device, /^pppoe-/))) {
 			if (bridge_members == null)
 				bridge_members = map(fs.glob('/sys/class/net/*/brif/*') ?? [], p => split(p, '/')[6]);
 			for (let dev in [w.status?.device, w.phys_device]) {
-				if (!valid_counter_device(dev) || dev in devs)
+				if (!valid_counter_device(dev) || dev == aggregate?.dev || dev in devs)
 					continue;
 				let children = map(fs.glob('/sys/class/net/' + dev + '.*') ?? [], p => split(p, '/')[4]);
 				if (exclusive_wan_counter(dev, w, wan_info.dump_list, bridge_members, children))
@@ -753,11 +838,9 @@ function read_wan_device_counters(wan_info) {
 
 		let candidates = [], best = null;
 		for (let dev in devs) {
-			let dir = '/sys/class/net/' + dev + '/statistics/';
-			let rx = read_sys_num(dir + 'rx_bytes'), tx = read_sys_num(dir + 'tx_bytes');
-			if (rx == null || tx == null)
+			let pair = dev == aggregate?.dev ? aggregate : read_device_counter(dev);
+			if (!pair)
 				continue;
-			let pair = { dev, rx, tx };
 			push(candidates, pair);
 			best = pick_wan_counter(best, pair);
 		}
@@ -770,7 +853,13 @@ function read_wan_device_counters(wan_info) {
 				source: best.dev, candidates });
 		}
 	}
-	return { list, by_wan };
+	if (aggregate) {
+		for (let item in list)
+			item.per_wan_only = item.dev != aggregate.dev;
+		if (!seen[aggregate.dev])
+			push(list, { ...aggregate, source: aggregate.dev });
+	}
+	return { list, by_wan, rate_device: aggregate?.dev ?? null };
 }
 
 function sample_wan_counters(prev_map, cur_devs, mono, interval) {
@@ -808,11 +897,13 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 				let rx_rate = int(drx / dt + 0.5);
 				let tx_rate = int(dtx / dt + 0.5);
 				per_dev[dev] = { rx: rx_rate, tx: tx_rate, drx: drx, dtx: dtx };
-				total_rx_rate += rx_rate;
-				total_tx_rate += tx_rate;
-				total_drx += drx;
-				total_dtx += dtx;
-				has_sample = true;
+				if (!item.per_wan_only) {
+					total_rx_rate += rx_rate;
+					total_tx_rate += tx_rate;
+					total_drx += drx;
+					total_dtx += dtx;
+					has_sample = true;
+				}
 			}
 			continue;
 		}
@@ -886,11 +977,13 @@ function sample_wan_counters(prev_map, cur_devs, mono, interval) {
 				if (!per_dev[c.dev])
 					per_dev[c.dev] = rec;
 			}
-			total_rx_rate += rx_rate;
-			total_tx_rate += tx_rate;
-			total_drx += eff_drx;
-			total_dtx += eff_dtx;
-			has_sample = true;
+			if (!item.per_wan_only) {
+				total_rx_rate += rx_rate;
+				total_tx_rate += tx_rate;
+				total_drx += eff_drx;
+				total_dtx += eff_dtx;
+				has_sample = true;
+			}
 		}
 		next_prev[wm_key] = { cums: cums, booked: booked, last_act: last_act };
 	}
@@ -938,6 +1031,7 @@ function stun_endpoint(cfg) {
 }
 
 export {
+	is_cellular_proto,
 	normalize_list,
 	stun_endpoint,
 	gateway_latency,

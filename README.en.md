@@ -2,7 +2,7 @@
 
 [简体中文](README.md)
 
-This fork of [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 1.3.0 includes selected changes through [v1.3.4](https://github.com/huladabang/luci-theme-maofan/releases/tag/v1.3.4) and integrates with [ImmortalWrt Full for the XR1710G and W1701K](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed). The two boards and both network roles share the same theme. Thanks to the upstream project for the design, telemetry and device management code.
+This fork of [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 1.3.0 includes selected changes through [v1.3.6](https://github.com/huladabang/luci-theme-maofan/releases/tag/v1.3.6) and integrates with [ImmortalWrt Full for the XR1710G, W1700K and W1701K](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed). All three boards and both network roles share the same theme. Thanks to the upstream project for the design, telemetry and device management code.
 
 ## Using the dashboard
 
@@ -16,6 +16,7 @@ Fresh Full installations select MaoFan. Upgrades that keep settings retain the c
 - Client connection counts, live connections and conntrack accounting use the same address bindings. Active leases take precedence over old neighbor entries. On a bridge without a guest IP, a dynamically learned MAC can confirm a guest address reported by LuCI. Historical addresses alone cannot claim new traffic.
 - For clients without station counters, the collector reconciles conntrack, nlbwmon and dedicated downstream port deltas per direction to avoid counting the same traffic twice. A LAN transfer counts as upload for the sender and download for the receiver. It never assigns a shared port or an uplink to a single client. Bridging, offload and port changes can still cause undercounting.
 - The home chart uses uplink counters. For PPPoE the collector tracks the logical interface, a dedicated VLAN and a dedicated physical port against separate baselines. This reduces missing traffic during offload and rate spikes on reconnect. Uplink totals can differ from the sum of client totals.
+- When multiple WANs share a physical port, set `maofan.main.rate_device` to its device name to chart all traffic on that port. Per-WAN rates stay separate. Selection is automatic if the option is empty or the device is unavailable. This option has no effect in bridged AP mode.
 - Uplink details follow the online interface with the lowest route metric. Select another tab to inspect a backup link, then select the preferred one to resume automatic display. This leaves routing unchanged. A bridged AP using LAN for its upstream shows “LAN uplink”.
 - The wireless card counts each client once per network. Select the total for all clients on a network or a link count to filter by band. A multi-link client can appear on several links. Idle auxiliary SSIDs without an assigned network are collapsed by default.
 - The dashboard uses hostapd association data and running channel widths from `iw dev`. For a legacy client on a multi-link AP, a build of `hostapd_cli` with `-l` support can identify the link. Unconfirmed details are omitted. Manual access labels are preserved.

@@ -1591,6 +1591,10 @@ msgid "View live connections"
 msgstr "点击查看实时连接明细"
 
 msgctxt "maofan"
+msgid "CPE disconnected"
+msgstr "CPE 未连接"
+
+msgctxt "maofan"
 msgid "WAN disconnected"
 msgstr "WAN 未连接"
 

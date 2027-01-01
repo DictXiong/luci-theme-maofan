@@ -561,7 +561,9 @@ let init_wan_info = discover_wans(cfg, ubus_call);
 wan_names = map(init_wan_info.wans, w => w.name);
 wan_sig = init_wan_info.signature;
 wan_up_devices = init_wan_info.up_devices;
+let configured_rate_device = cfg.get('maofan', 'main', 'rate_device');
 let existing = load_existing(time(), init_wan_info);
+let rate_device = existing?.rate_device ?? null;
 if (existing) {
 	wan_device = existing.device;
 	if (type(existing.wan_samples) == 'array') {
@@ -607,6 +609,7 @@ function write_history(now, mono, primary_name) {
 		uptime: mono,
 		interval: interval,
 		wan: primary_name ?? 'wan',
+		rate_device,
 		wan_sig: wan_sig,
 		wans: wan_names,
 		device: wan_device,
@@ -645,7 +648,8 @@ while (running) {
 	// 1. Aggregated multi-WAN / bypass LAN counters & rate history
 	let wan_info = discover_wans(cfg, ubus_call);
 	let primary = wan_info.primary;
-	if (wan_sig != null && wan_info.signature != wan_sig) {
+	let counters = read_wan_device_counters(wan_info, configured_rate_device);
+	if (wan_info.signature != wan_sig || counters.rate_device != rate_device) {
 		wan_samples = [];
 		wan_latest = null;
 		prev_wan_counters = {};
@@ -655,7 +659,8 @@ while (running) {
 	wan_up_devices = wan_info.up_devices;
 	wan_device = primary?.device ?? null;
 
-	let cur_devs = read_wan_device_counters(wan_info).list;
+	rate_device = counters.rate_device;
+	let cur_devs = counters.list;
 
 	if (length(cur_devs) && mono != null) {
 		let res = sample_wan_counters(prev_wan_counters, cur_devs, mono, interval);

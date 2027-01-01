@@ -3,7 +3,7 @@
 'require maofan.core as core';
 'require maofan.overlays as overlays';
 
-var VERSION = '1.3.0-14';
+var VERSION = '1.3.0-15';
 var SVG_NS = 'http://www.w3.org/2000/svg';
 var DEFAULT_VISIBLE_DEVICES = 6;
 
@@ -847,7 +847,6 @@ function mount(root, api) {
 	var deviceBase = null;
 	var fallbackDeviceRates = {};
 	var last = null;
-	var lastWanDevice = null;
 	var selectedWanName = null;
 	var samples = [];
 	var trafficView = '15m'; // '15m' | 'today' | '7d'
@@ -1413,7 +1412,7 @@ function mount(root, api) {
 				openState = true;
 				backdrop.style.display = 'flex';
 				requestAnimationFrame(function() {
-					backdrop.classList.add('is-open');
+					if (openState) backdrop.classList.add('is-open');
 				});
 			},
 			close: close,
@@ -2411,20 +2410,19 @@ function mount(root, api) {
 	}
 
 	function ingestSamples(s) {
-		var wanKey = (Array.isArray(s.wans) && s.wans.length > 1)
-			? s.wans.map(function(w) { return w.name; }).join(',')
-			: (s.wan && s.wan.device);
-		if (lastWanDevice != null && wanKey != null && wanKey !== lastWanDevice)
+		var prev = s._previous;
+		if (prev && core.wanRateKey(prev) !== core.wanRateKey(s)) {
 			samples = [];
-		if (wanKey != null)
-			lastWanDevice = wanKey;
+			needHistory = true;
+			prev = null;
+		}
 
 		if (s.history && Array.isArray(s.history.wan)) {
 			samples = core.mergeHistory(samples, s.history.wan, s.time, 900);
 			needHistory = false;
 		}
 
-		var point = core.uplinkRate(s, s._previous);
+		var point = core.uplinkRate(s, prev);
 		if (point.rx != null || !samples.length)
 			samples = core.mergeHistory(samples, [point], s.time, 900);
 
@@ -2477,7 +2475,8 @@ function mount(root, api) {
 		var activeNat = isMultiWan
 			? (activeWan && activeWan.nat)
 			: ((activeWan && activeWan.nat !== undefined) ? activeWan.nat : s.nat);
-		var uplink = core.uplink(activeWan || s.wan);
+		var rateDevice = s.wan && s.wan.rate_device;
+		var uplink = core.uplink(activeWan || s.wan, rateDevice);
 
 		ui.statusEl.classList.toggle('is-down', wanSummary.state === 'down');
 		ui.statusEl.classList.toggle('is-warn', wanSummary.state === 'partial');
@@ -2542,10 +2541,10 @@ function mount(root, api) {
 			ui.upNote.className = 'mf-note mf-kpi-note-multi';
 			var downNoteText = hasPerWanRate ? downParts.join(' · ') : _('Combined WAN receive rate', 'maofan');
 			var upNoteText = hasPerWanRate ? upParts.join(' · ') : _('Combined WAN transmit rate', 'maofan');
-			setText(ui.downNote, downNoteText);
-			setText(ui.upNote, upNoteText);
-			ui.downNote.title = downNoteText;
-			ui.upNote.title = upNoteText;
+			setText(ui.downNote, rateDevice ? uplink.rxNote : downNoteText);
+			setText(ui.upNote, rateDevice ? uplink.txNote : upNoteText);
+			ui.downNote.title = hasPerWanRate ? downNoteText : '';
+			ui.upNote.title = hasPerWanRate ? upNoteText : '';
 		}
 
 		// KPI: Connections with progress bar
@@ -2951,7 +2950,7 @@ function mount(root, api) {
 		ui.featuresWrap.replaceChildren(
 			makeFeatTile(_('Flow offload', 'maofan'), status.text, status.tone, status.hint),
 			makeFeatTile(_('Congestion control', 'maofan'), ccaAlgo, ccaCls, _('TCP congestion control algorithm', 'maofan')),
-			makeFeatTile('FullCone NAT', fcOn ? _('Configured', 'maofan') : _('Not configured', 'maofan'), fcOn ? 'is-info' : 'is-off', _('IPv4 full-cone NAT configuration', 'maofan'))
+			makeFeatTile('FullCone NAT', fc.provider === 'einat' ? 'Einat' : fcOn ? _('Configured', 'maofan') : _('Not configured', 'maofan'), fcOn ? 'is-info' : 'is-off', _('IPv4 full-cone NAT configuration', 'maofan'))
 		);
 		ui.featuresWrap.style.display = '';
 

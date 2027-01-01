@@ -1946,7 +1946,7 @@ function createConnectionsModal(hostRoot, api, helpers) {
 		backdrop.style.display = 'flex';
 		devChipsWrap.scrollLeft = 0;
 		requestAnimationFrame(function() {
-			backdrop.classList.add('is-open');
+			if (isOpen) backdrop.classList.add('is-open');
 		});
 		fetchData();
 	}
@@ -2515,7 +2515,7 @@ function createDeviceDrawer(hostRoot, api, helpers, callbacks) {
 		isOpen = true;
 		backdrop.style.display = 'flex';
 		requestAnimationFrame(function() {
-			backdrop.classList.add('is-open');
+			if (isOpen) backdrop.classList.add('is-open');
 		});
 		if (callbacks && callbacks.onChange)
 			callbacks.onChange(currentMac);

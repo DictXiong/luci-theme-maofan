@@ -484,7 +484,7 @@ body > footer {
 	transition: margin-left 0.18s ease;
 }
 
-body > footer > span {
+body > footer span {
 	margin-bottom: 0;
 	line-height: 1.5;
 }
@@ -498,6 +498,10 @@ body > footer a {
 body > footer a:hover {
 	color: var(--mf-ink);
 	text-decoration: underline;
+}
+
+body > footer .mf-footer-theme {
+	white-space: nowrap;
 }
 
 /* Desktop Collapsible Mini-Rail Sidebar (68px) */
@@ -1113,19 +1117,34 @@ pre {
 	background: var(--mf-card);
 	border: 1px solid var(--mf-border);
 	border-radius: 10px;
-	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
 	padding: 4px;
+	max-width: min(92vw, 560px);
 }
 
 .cbi-dropdown[open] > ul.dropdown > li {
 	border-radius: 7px;
 	padding: 6px 10px;
 	color: var(--mf-ink);
+	border-bottom: 0;
 }
 
-.cbi-dropdown[open] > ul.dropdown > li:hover,
-.cbi-dropdown[open] > ul.dropdown > li[selected] {
+/* #120: explicitly override bootstrap.css var(--on-primary-color) text color
+ * which becomes white-on-light in light mode and dark-on-dark in dark mode */
+.cbi-dropdown[open] > ul.dropdown > li.focus,
+.cbi-dropdown[open] > ul.dropdown > li:hover {
 	background: var(--mf-card-subtle);
+	background-image: none;
+	color: var(--mf-ink);
+}
+
+.cbi-dropdown[open] > ul.dropdown > li[selected],
+.cbi-dropdown[open] > ul.dropdown > li[selected].focus,
+.cbi-dropdown[open] > ul.dropdown > li[selected]:hover {
+	background: var(--mf-info-bg);
+	background-image: none;
+	color: var(--mf-info-fg);
+	font-weight: 600;
 }
 
 input:focus,
@@ -1597,7 +1616,8 @@ html[data-darkmode="true"] .ifacebox .ifacebox-head[style] {
 	margin-top: 8px;
 }
 
-.controls > * > label + div:not(.cbi-progressbar) {
+.controls > * > label + div:not(.cbi-progressbar),
+.controls > * > label + span.control-group {
 	margin-top: 8px;
 }
 
@@ -1929,6 +1949,110 @@ html[data-darkmode="true"] .airoha-page {
 }
 
 @media (max-width: 640px) {
+	/* Keep mobile footer crisp on a single centered line */
+	body > footer {
+		align-items: center;
+		text-align: center;
+	}
+	body > footer > span {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		max-width: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	body > footer .mf-footer-prefix,
+	body > footer .mf-footer-rev,
+	body > footer .mf-footer-lua {
+		display: none;
+	}
+	body > footer .mf-footer-dist {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	body > footer .mf-footer-sep,
+	body > footer .mf-footer-theme {
+		flex: none;
+	}
+
+	/* Limit table reflow to pages without their own mobile layout. */
+	#view .controls:has(.control-group) {
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	#view .controls:has(.control-group) > *,
+	#view .controls > * > label,
+	#view .controls .control-group {
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+		white-space: normal;
+	}
+
+	#view .controls .control-group {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	#view .controls .control-group > input {
+		flex: 1 1 180px;
+		min-width: 0;
+	}
+
+	:is(#packages, #wifi_assoclist_table),
+	:is(#packages, #wifi_assoclist_table) > tbody {
+		display: block;
+		width: 100%;
+	}
+
+	:is(#packages, #wifi_assoclist_table) .tr:is(.table-titles, .cbi-section-table-titles) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	:is(#packages, #wifi_assoclist_table) .tr:not(.table-titles, .cbi-section-table-titles) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+		border-bottom: 1px solid var(--mf-border);
+		padding: 6px 0;
+	}
+
+	#packages .tr > .td,
+	#wifi_assoclist_table .tr > .td {
+		display: block;
+		box-sizing: border-box;
+		padding: 4px;
+		width: auto;
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		border-bottom: none;
+	}
+
+	#packages .td:not(.version, .size),
+	#wifi_assoclist_table .td.cbi-section-actions,
+	:is(#packages, #wifi_assoclist_table) .tr.placeholder > .td {
+		grid-column: 1 / -1;
+	}
+
+	:is(#packages, #wifi_assoclist_table) .td[data-title]:not(.cbi-section-actions)::before {
+		content: attr(data-title);
+		display: block;
+		font-size: 11px;
+		color: var(--mf-muted);
+	}
+
+	#wifi_assoclist_table .ifacebadge {
+		max-width: 100%;
+	}
+
 	#localtime ~ .control-group {
 		display: flex;
 		flex-wrap: wrap;
@@ -2038,11 +2162,13 @@ body[data-page="admin-network-diagnostics"] .table:has(.diag-action) tbody {
 	overflow-x: auto;
 }
 
-/* LuCI includes both a title cell and a row title for named sections. */
-#cbi-wireless-wifi-iface .tr.named.cbi-section-table-titles::before,
-#cbi-wireless-wifi-iface .tr.named.cbi-section-table-descr::before,
-#cbi-wireless-wifi-iface .tr[data-title]:has(> .td.cbi-section-table-titles)::before {
+/* New LuCI versions add a real name cell. Do not duplicate it via
+ * bootstrap.css, or suppress a legacy row's only title. */
+.cbi-section-table-titles.named::before,
+.cbi-section-table-descr.named::before,
+.cbi-section-table-row[data-title]:has(> .td.cbi-section-table-titles)::before {
 	content: none;
+	display: none;
 }
 
 #cbi-wireless-wifi-iface .td.cbi-section-table-titles,

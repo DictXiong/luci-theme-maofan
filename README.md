@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-本仓库基于 [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 的 1.3.0 版本，选择性集成了截至 [v1.3.4](https://github.com/huladabang/luci-theme-maofan/releases/tag/v1.3.4) 的上游改进，针对 [XR1710G 和 W1701K 的 ImmortalWrt Full 固件](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed) 维护。感谢上游的界面设计、网络统计与设备管理实现。两个机型的网关和 AP 共用同一份主题。
+本仓库基于 [huladabang/luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 的 1.3.0 版本，选择性集成了截至 [v1.3.6](https://github.com/huladabang/luci-theme-maofan/releases/tag/v1.3.6) 的上游改进，针对 [XR1710G、W1700K 和 W1701K 的 ImmortalWrt Full 固件](https://github.com/DictXiong/ImmortalWrt-for-Gemtek-brightspeed) 维护。感谢上游的界面设计、网络统计与设备管理实现。三款机型的网关和 AP 共用同一份主题。
 
 ## 使用
 
@@ -16,6 +16,7 @@ Full 全新安装默认使用猫点饭。保留配置升级时会沿用已安装
 - 客户端连接数、实时连接和连接跟踪记账共用同一套地址归属规则。有效租约优先于旧邻居记录。在没有访客 IP 的桥接 AP 上，网桥动态学到的 MAC 也能关联 LuCI 提供的访客地址。仅有历史地址不会产生新的流量归属。
 - 没有可用无线计数时，采集器会对照连接跟踪、nlbwmon 和独占下行网口的收发增量。收发分别记账，同一批流量只计一次。内网互传分别计入发送端的上传和接收端的下载。共享网口和上联口的流量不会分给某一终端。桥接、硬件卸载或切换端口仍可能导致漏计。
 - 全网图表使用上联计数。对 PPPoE，采集器同时观察拨号接口、独占 VLAN 和独占物理口，按各自基线计算增量，减少卸载引起的漏计和重拨时的速率尖峰。上联计数与各终端的流量总和可能不同。
+- 多条 WAN 共用物理口时，可将 `maofan.main.rate_device` 设为汇总流量的网卡名。图表计入该口上的全部流量，各 WAN 明细仍独立统计。留空或网卡不可用时自动选择计数来源。桥接 AP 不受影响。
 - 上联详情默认跟随在线接口的路由优先级。点击其他接口可查看备用链路，再点首选接口恢复跟随。切换详情只改变显示，实际选路仍由网络配置控制。桥接 AP 通过 LAN 接入时显示「LAN 上联」。
 - 无线卡片按网络汇总设备。点击总数查看该网络的所有终端，点击频段旁的数字按链路筛选。一个多链路终端可以出现在多个频段中，总数只计一次。无终端且未绑定网络的辅助 SSID 默认折叠。
 - 频段以 hostapd 关联信息为准，信道宽度来自运行中的 `iw dev`。旧终端接入多链路 AP 时，可通过支持 `-l` 的 `hostapd_cli` 按链路确认。缺少数据时只显示能确认的项目。手动指定的接入方式仍会保留。

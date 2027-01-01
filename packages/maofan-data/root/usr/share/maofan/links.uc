@@ -122,7 +122,14 @@ function assign_stations(links, assoc, clients, read_link) {
 		if (!addr || (st.authorized != null && !st.authorized))
 			continue;
 		let mld = mapped[addr];
-		addr = mld?.mac ?? addr;
+		// Some iwinfo builds expose only an MLD address alongside each link.
+		// Prefer the authorized hostapd mapping and never infer extra bands.
+		let hint = mac(st.mld_mac), hinted = hint && clients?.[hint];
+		if (mld)
+			addr = mld.mac;
+		else if (hint && hint != '00:00:00:00:00:00' && match(hint, /^[0-9a-f][02468ace]:/) &&
+		         !clients?.[addr] && (!hinted || (hinted.authorized && !length(hinted.links ?? []))))
+			addr = hint;
 		if (seen[addr])
 			continue;
 		seen[addr] = true;

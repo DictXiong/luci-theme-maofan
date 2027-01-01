@@ -29,8 +29,14 @@ function public4(ip) {
 	});
 }
 
+function uplinkName(w) {
+	if (w && w.role === 'lan') return 'LAN';
+	if (w && w.cellular) return 'CPE';
+	return w && w.name === 'wwan' ? 'WWAN' : 'WAN';
+}
+
 function ipStatus(wan, nat, now) {
-	var name = wan && wan.role === 'lan' ? 'LAN' : 'WAN';
+	var name = uplinkName(wan);
 	if (!wan || !wan.up || !wan.ip)
 		return { kind: 'muted', text: name + (' ' + _('IPv4 disconnected', 'maofan')) };
 	if (!nat || !nat.public_ip)
@@ -46,11 +52,12 @@ function ipStatus(wan, nat, now) {
 
 // A bridged AP can have its default route on LAN. This only describes
 // the link, not the router's operating mode or public Internet reachability.
-function uplink(wan) {
+function uplink(wan, rateDevice) {
 	var w = wan || {};
 	var role = w.role === 'lan' ? 'lan' : 'wan';
 	var bypass = role === 'lan' && !!w.bypass;
-	var name = role === 'lan' ? 'LAN' : (w.name === 'wwan' ? 'WWAN' : 'WAN');
+	var name = uplinkName(w);
+	var rateLabel = rateDevice || name;
 	var up = !!w.up;
 	return {
 		role: role,
@@ -59,14 +66,24 @@ function uplink(wan) {
 		name: name,
 		status: up
 			? (bypass ? _('LAN uplink online', 'maofan') : (role === 'lan' ? _('LAN connected', 'maofan') : _('Connected', 'maofan')))
-			: (role === 'lan' ? _('LAN disconnected', 'maofan') : _('WAN disconnected', 'maofan')),
-		rxNote: name + (' ' + _('receive rate', 'maofan')),
-		txNote: name + (' ' + _('transmit rate', 'maofan')),
+			: (role === 'lan' ? _('LAN disconnected', 'maofan') : (w.cellular ? _('CPE disconnected', 'maofan') : _('WAN disconnected', 'maofan'))),
+		rxNote: rateLabel + (' ' + _('receive rate', 'maofan')),
+		txNote: rateLabel + (' ' + _('transmit rate', 'maofan')),
 		ipLabel: name + ' IPv4',
 		proto: bypass ? _('LAN uplink', 'maofan') : (role === 'lan' ? _('LAN access', 'maofan') : null),
 		natTitle: bypass ? _('Upstream NAT', 'maofan') : _('NAT type', 'maofan'),
-		natNote: name === 'WAN' ? _('WAN port', 'maofan') : _('Uplink', 'maofan')
+		natNote: name === 'WAN' ? _('WAN port', 'maofan') : (name === 'CPE' ? name : _('Uplink', 'maofan'))
 	};
+}
+
+function wanRateKey(s) {
+	if (!s || (!s.wan && !Array.isArray(s.wans)))
+		return null;
+	if (s.wan && s.wan.rate_device)
+		return 'device:' + s.wan.rate_device;
+	if (Array.isArray(s.wans) && s.wans.length > 1)
+		return 'wans:' + s.wans.map(function(w) { return w.name + ':' + (w.up ? w.device : ''); }).join(',');
+	return s.wan && s.wan.device != null ? ('wan:' + s.wan.device) : null;
 }
 
 function delta(now, before, seconds, maxWindow) {
@@ -347,6 +364,7 @@ return baseclass.extend({
 	offloadStatus: offloadStatus,
 	public4: public4,
 	ipStatus: ipStatus,
+	wanRateKey: wanRateKey,
 	uplink: uplink,
 	delta: delta,
 	currentRate: currentRate,

@@ -115,7 +115,7 @@ function parse_cli_assoclist(text) {
 	let cur = null;
 
 	function parse_rate_line(line) {
-		let m = match(line, /(RX|TX):\s+([0-9.]+)\s+Mbit\/s(.*)$/);
+		let m = match(line, /(RX|TX):\s+([0-9.]+)\s+M[bB]it\/s(.*)$/);
 		if (!m)
 			return null;
 		let rest = m[3] ?? '';
@@ -135,12 +135,12 @@ function parse_cli_assoclist(text) {
 	}
 
 	for (let line in split(text, '\n')) {
-		let mm = match(line, /^([0-9a-fA-F:]{17})\s+(-?\d+)\s+dBm\s*\/\s*(-?\d+)\s+dBm/);
+		let mm = match(line, /^([0-9a-fA-F:]{17})\s+(-?\d+)\s+dBm\s*\/\s*((-?\d+)\s+dBm|unknown)/);
 		if (mm) {
 			cur = {
 				mac: lc(mm[1]),
 				signal: +mm[2],
-				noise: +mm[3],
+				noise: mm[4] != null && length(mm[4]) ? +mm[4] : null,
 				connected_time: null,
 				rx: {},
 				tx: {}
@@ -150,6 +150,11 @@ function parse_cli_assoclist(text) {
 		}
 		if (!cur)
 			continue;
+		let mld = match(line, /^\s*mld\s+addr:\s*([0-9a-f:]{17})\s*$/i);
+		if (mld) {
+			cur.mld_mac = lc(mld[1]);
+			continue;
+		}
 		let parsed = parse_rate_line(line);
 		if (parsed)
 			cur[parsed.dir] = parsed.entry;

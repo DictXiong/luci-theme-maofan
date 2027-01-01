@@ -4,7 +4,7 @@
 'use strict';
 import { band, channel, channel_widths, ap_links, band_names, assign_stations, station_access, format_custom_access }
 	from '../packages/maofan-data/root/usr/share/maofan/links.uc';
-import { query_wireless } from '../packages/maofan-data/root/usr/share/maofan/wifi.uc';
+import { query_wireless, parse_cli_assoclist } from '../packages/maofan-data/root/usr/share/maofan/wifi.uc';
 
 function check(ok, what) {
 	if (!ok) {
@@ -52,6 +52,25 @@ check(length(mapped) == 2 && mapped[0].mac == mld && mapped[1].mac == old, 'one 
 check(station_access(mapped[0]) == 'Wi-Fi · 5 GHz + 6 GHz', 'accepted MLD links only');
 check(station_access(mapped[1]) == 'Wi-Fi · 2.4 GHz' && length(calls) == 3, 'legacy on AP MLD');
 check(length(filter(mapped, s => index(s.links, links[1]) >= 0)) == 1, 'client per link');
+let cli = parse_cli_assoclist(
+	peer + ' -49 dBm / unknown\n\tmld addr: ' + uc(mld) + '\n\tTX: 1234.5 MBit/s, EHT-MCS 9\n' +
+	old + ' -55 dBm / -94 dBm\n\tMLD addr: ' + mld + '\n');
+check(length(cli) == 2 && cli[0].noise == null && cli[1].noise == -94 &&
+	cli[0].tx.rate == 1234500 && cli[0].tx.eht, 'CLI unknown noise and alternate MBit/s spelling');
+let grouped = assign_stations(links, cli, {});
+check(length(grouped) == 1 && grouped[0].mac == mld && !length(grouped[0].bands),
+	'CLI MLD fallback deduplicates without inventing links');
+check(assign_stations(links, [{ mac: peer, mld_mac: old }], clients)[0].mac == mld,
+	'hostapd link mapping wins over a conflicting CLI hint');
+for (let bad in ['00:00:00:00:00:00', 'ff:ff:ff:ff:ff:ff', 'bad'])
+	check(assign_stations(links, [{ mac: old, mld_mac: bad }], {})[0].mac == old, 'ignore invalid MLD address');
+
+let aggregate = { [mld]: { authorized: true, bytes: { rx: 42, tx: 567 } } };
+check(length(assign_stations(links, [...cli, { mac: mld }], aggregate)) == 1,
+	'CLI link rows and an authorized MLD aggregate count once without hostapd link metadata');
+check(assign_stations(links, [{ mac: old, mld_mac: mld }], clients)[0].mac == old,
+	'CLI hints cannot add an unrecognized peer to an existing hostapd link set');
+
 let roam = assign_stations(links, [{ mac: old }], {}, id => id ? old : '');
 check(station_access(roam[0]) == 'Wi-Fi', 'ambiguous observations are not MLO');
 let fallback = ap_links(null, info, widths.ap0);
@@ -66,18 +85,23 @@ let queried = [];
 function call(obj, method, data) {
 	if (method == 'devices') return { devices: [ 'ap0', 'sta0', 'ap1', '-bad', 'bad name' ] };
 	if (method == 'info') return data.device == 'sta0' ? { mode: 'Client' } : { ...info };
+	if (method == 'get_status' && obj == 'hostapd.sta0') return {};
 	if (method == 'get_status') return obj == 'hostapd.ap0' ?
 		{ status: 'ENABLED', links: raw, ssid: 'Private' } : { status: 'DISABLED' };
 	if (method == 'get_clients') return { clients };
 	if (method == 'assoclist') {
 		push(queried, data.device);
-		return { results: [{ mac: peer }] };
+		return { results: [{ mac: peer, tx: { bytes: 5 } }, { mac: mld, tx: { bytes: 6 } }] };
 	}
 }
+clients[mld].bytes = { rx: 234, tx: 567 };
 let radios = query_wireless(call, 'ubus', cfg, false).list;
 check(length(radios) == 1 && radios[0].info.ssid == 'Private' && radios[0].config.hidden &&
 	!radios[0].config.auxiliary && radios[0].config.encryption == 'psk2', 'active hidden BSS');
 check(join(',', queried) == 'ap0' && radios[0].assoc[0].mac == mld, 'exclude upstream and disabled interfaces');
+
+check(length(radios[0].assoc) == 1 && radios[0].assoc[0].tx_bytes == 567,
+	'MLD counters come from hostapd once despite duplicate link rows');
 
 let detailed = 0, peers = {};
 function auxiliary(obj, method) {

@@ -147,6 +147,7 @@ async function run(browser) {
 	const data = {
 		time: 10000, uptime: 700, board: { model: 'Test AP' }, wan: { role: 'lan', up: true, gateway: '192.0.2.254' },
 		ports: [{ name: 'wan', role: 'lan', label: 'WAN', speed: 10000, up: true }],
+		usb_ports: [{ name: 'usb1', label: 'USB', media: 'usb', up: true, usb_gen: 'USB 2.0' }],
 		radios: [network, ...['ap1', 'ap2'].map(device => ({
 			device, ssid: 'Extra ' + device, auxiliary: true, clients: 0, links: [links[2]]
 		}))],
@@ -197,7 +198,7 @@ async function run(browser) {
 	await page.waitForSelector('.mf-wifi-row:visible, .mf-notice.warn:visible');
 	assert.equal(await rows.count(), 1, await page.locator('main').innerText());
 	assert.equal(await rows.first().locator('.mf-wifi-ssid').innerText(), network.ssid);
-	assert.match(await page.locator('.mf-port-item').innerText(), /WAN · LAN\s+10G/);
+	assert.match(await page.locator('.mf-eth-strip .mf-port-item').innerText(), /WAN · LAN\s+10G/);
 	const multi = page.locator('.mf-table tbody tr').filter({ hasText: 'Multi' });
 	const live = multi.locator('.mf-live-td .mf-rate-num');
 	const traffic = multi.locator('.mf-total-cell .mf-rate-num');
@@ -225,6 +226,12 @@ async function run(browser) {
 		const wifi = await page.locator('.mf-wifi-card').boundingBox();
 		const mesh = await page.locator('.mf-mesh').boundingBox();
 		assert.deepEqual([mesh.x, mesh.width], [wifi.x, wifi.width], 'Mesh aligns with Wi-Fi at ' + width);
+		if (width <= 520) {
+			const ports = await page.locator('.mf-hwports-row .mf-port-item').evaluateAll(
+				nodes => nodes.map(n => n.getBoundingClientRect().y));
+			assert.equal(ports.length, 2);
+			assert.ok(Math.abs(ports[0] - ports[1]) < 2, 'USB follows Ethernet in mobile grid at ' + width);
+		}
 		const panel = await page.locator('.mf-table-wrap').boundingBox();
 		const band = await multi.locator('.mf-access-cell').boundingBox();
 		const name = await ssid.boundingBox();
@@ -304,6 +311,7 @@ async function run(browser) {
 	assert.equal(await multi.locator('.mf-access-cell').innerText(), 'Other LAN');
 	await multi.locator('.mf-dev-name').click();
 	await page.waitForSelector('.mf-dr-name:visible', { timeout: 3000 });
+	await page.waitForFunction(() => getComputedStyle(document.documentElement).overflowY === 'hidden', null, { timeout: 3000 });
 	assert.equal(await page.locator('.mf-dr-name:visible').innerText(), 'Multi');
 	assert.match(await page.locator('.mf-dr-sub-row:visible').innerText(), /Other LAN/);
 	assert.equal(await page.locator('.mf-dr-qval:visible').first().innerText(), 'Other LAN');
@@ -327,6 +335,7 @@ async function run(browser) {
 	}
 	assert.match(await page.locator('.mf-dr-kv:visible').filter({ hasText: 'Name source' }).innerText(), /DNS PTR/);
 	await page.evaluate(() => window.unmount());
+	await page.waitForFunction(() => getComputedStyle(document.documentElement).overflowY !== 'hidden', null, { timeout: 3000 });
 	await checkNativeControls(page);
 	assert.deepEqual(errors, []);
 }
